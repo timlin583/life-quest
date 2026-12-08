@@ -292,13 +292,14 @@ const HUB=(()=>{
     bar(y0+16,c.hp/c.maxHp,'#e2484a');bar(y0+22,c.exp/needExp(c.level),'#4fa4e0');
     spr(ctx,fr('coin',t,8),31,y0+27);ctx.fillStyle='#ffd84a';ctx.fillText(c.gold+'',42,y0+34);ctx.fillStyle='#f1e7d6';ctx.fillText('挑戰券 '+state.tickets,86,y0+34);
     ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(W-62,6,56,16);ctx.fillStyle='#f1e7d6';const d=new Date();ctx.fillText(`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-10,18);
+    if(state.settings.fps){ctx.textAlign='left';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(4,4,58,14);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',8,15)}
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
     if(hintA>0.02){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText('WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
     if(!state.flags.board){ctx.textAlign='center';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W/2-104,6,208,16);ctx.fillStyle=`rgba(242,193,78,${0.6+0.4*Math.sin(t*4)})`;ctx.fillText('▶ 跟著發光腳印，去任務告示板看看',W/2,18)}
   }
   let last=performance.now();
-  function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;FPS.tick(now);
     if(!document.body.classList.contains('infight')){update(dt);draw()}
     requestAnimationFrame(loop)}
   function start(){if(started)return;started=true;buildTerrain();placeProps();buildGround();

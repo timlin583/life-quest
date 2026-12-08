@@ -61,6 +61,8 @@ function makeLight(){
     shadowsEnd(ctx,rgb,alpha){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
+/* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
+const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now}}};
 const fr=(a,t,fps=8)=>{const l=ATLAS.a[a];return l?l[Math.floor(t*fps)%l.length]:null};
 const sz=n=>{const f=ATLAS.f[n];return f?[f[2],f[3]]:[16,16]};
 const sprHTML=(n,s=2,style='')=>`<canvas class="spr" data-spr="${n}" data-sc="${s}" style="${style}"></canvas>`;
@@ -156,7 +158,7 @@ function migrate(s){
   if(!s.camp)s.camp={};
   if(!s.ach)s.ach={};
   if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
-  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100},s.settings||{});
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false},s.settings||{});
   s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
   s.v=3;return s;
 }
@@ -323,13 +325,19 @@ function renderDungeon(){
     ['❤ 生命',S.hp,`等級 Lv.${state.char.level}`],['⚔ 攻擊',S.atk,`體力 ${a.str}`],['✦ 戰技',S.art,`智力 ${a.int}・冷卻 ${S.artCd}s`],
     ['⚡ 耐力',S.stamina,`毅力 ${a.wil}`],['💥 爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
   ].map(([l,v,s])=>`<div class="cstat"><span>${l}</span><b>${v}</b><span>${s}</span></div>`).join('');
-  $('levelList').innerHTML=LEVELS.map((L,i)=>{
-    const locked=i>0&&!D.cleared[LEVELS[i-1].id],cleared=D.cleared[L.id];
+  const tutDone=!!D.cleared.tut;
+  $('levelList').innerHTML=`<div class="level train" style="--lt:${TRAIN.ui}">
+      <div class="boss">${sprHTML(ATLAS.a.orc_warrior_idle[0],2.5)}</div>
+      <div class="body"><div class="n">${TRAIN.name} ${tutDone?'<span class="tag ok">✅ 已完成</span>':'<span class="tag rw">新手必修</span>'}</div>
+        <div class="d">${TRAIN.desc}</div>
+        <div class="tags"><span class="tag">課題 ${TSTAGES.length}</span><span class="tag">不消耗挑戰券</span>${tutDone?'':`<span class="tag rw">首次完成 +${TRAIN.reward.exp} EXP · +${TRAIN.reward.gold} G · 🎫+1</span>`}</div></div>
+      <button class="btn big ${tutDone?'ghost':''}" data-go="tut">${tutDone?'複習':'開始訓練'}</button></div>`+LEVELS.map((L,i)=>{
+    const locked=i===0?!tutDone&&!D.cleared[L.id]:!D.cleared[LEVELS[i-1].id],cleared=D.cleared[L.id];
     const rw=cleared?{exp:L.reward.exp>>1,gold:L.reward.gold>>1}:L.reward;
     return`<div class="level ${locked?'locked':''}" style="--lt:${L.ui}">
       <div class="boss">${sprHTML(ATLAS.a[L.boss.sprite+'_idle'][0],2.5)}</div>
       <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">✅ 已通關</span>':''}</div>
-        <div class="d">${locked?`先通關「${LEVELS[i-1].name}」才能進入`:L.desc}</div>
+        <div class="d">${locked?`先${i===0?'完成':'通關'}「${i===0?TRAIN.name:LEVELS[i-1].name}」才能進入`:L.desc}</div>
         ${locked?'':`<div class="tags"><span class="tag">房間 ${L.rooms}</span><span class="tag">Boss：${L.boss.name}</span><span class="tag rw">${cleared?'重複挑戰 ':''}+${rw.exp} EXP · +${rw.gold} G</span>${D.best[L.id]?`<span class="tag">最佳 ${D.best[L.id]}s</span>`:''}</div>
         <div class="mobs">${L.pool.map(m=>sprHTML(ATLAS.a[m+'_idle'][0],1.5)).join('')}</div>`}
       </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">🎫 ×1（剩 ${state.tickets}）</small></button>`}</div>`;
@@ -373,7 +381,7 @@ function renderStats(){
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
-  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;
   $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
@@ -525,7 +533,7 @@ function bindUI(){
   $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
-  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);
   document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
   $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};
@@ -535,7 +543,7 @@ function bindUI(){
     F.reset();F.diff.value='normal';$('dueWrap').style.display='';filter='active';
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==='active'));commit();toast('📜 接下新任務！')};
   $('questList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.done)completeQuest(b.dataset.done,b);if(b.dataset.del)deleteQuest(b.dataset.del)};
-  $('levelList').onclick=e=>{const b=e.target.closest('button[data-go]');if(b){if(state.tickets<1)return toast('🎫 挑戰券不足');closeSheet();startDungeon(b.dataset.go)}};
+  $('levelList').onclick=e=>{const b=e.target.closest('button[data-go]');if(b){if(b.dataset.go!=='tut'&&state.tickets<1)return toast('🎫 挑戰券不足');closeSheet();startDungeon(b.dataset.go)}};
   $('campList').onclick=e=>{const b=e.target.closest('button[data-camp]');if(b)upgradeCamp(b.dataset.camp)};
   $('shopList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.buy){const[k,id]=b.dataset.buy.split(':');buy(k,id)}

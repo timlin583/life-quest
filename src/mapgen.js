@@ -39,6 +39,22 @@ function genDungeon(L){
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const v=get(x+dx,y+dy);if(v===1||v===3){set(x,y,2);dy=dx=2}}}
   return{cols,rows,map,rooms,get};
 }
+/* 訓練場：一字排開的房間，每間一個課題，做完才開門 */
+function genTraining(n){
+  const CW=17,cols=n*CW+2,rows=15,map=new Uint8Array(cols*rows);
+  const set=(x,y,v)=>{if(x>=0&&y>=0&&x<cols&&y<rows)map[y*cols+x]=v};
+  const get=(x,y)=>(x<0||y<0||x>=cols||y>=rows)?0:map[y*cols+x];
+  const rooms=[];
+  for(let i=0;i<n;i++){const cx=1+i*CW+8,cy=7,w=13,h=9,type=i===n-1?'fight':'train';
+    const r={i,type,stage:i,gx:i,gy:0,cx,cy,x0:cx-6,y0:cy-4,x1:cx+6,y1:cy+4,doors:[],links:[],cleared:false,seen:i===0};
+    for(let y=r.y0;y<=r.y1;y++)for(let x=r.x0;x<=r.x1;x++)set(x,y,1);rooms.push(r)}
+  for(let i=0;i<n-1;i++){const l=rooms[i],r=rooms[i+1];l.links.push(r.i);r.links.push(l.i);
+    for(let x=l.x1+1;x<r.x0;x++)for(let y=l.cy-1;y<=l.cy+1;y++)set(x,y,1);
+    for(let y=l.cy-1;y<=l.cy+1;y++){l.doors.push({x:l.x1+1,y});r.doors.push({x:r.x0-1,y})}}
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){if(get(x,y))continue;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(get(x+dx,y+dy)===1){set(x,y,2);dy=dx=2}}}
+  return{cols,rows,map,rooms,get};
+}
 function prerenderMap(G,L){
   const{cols,rows,get,rooms}=G,c=document.createElement('canvas');c.width=cols*16;c.height=rows*16;const x=c.getContext('2d');
   const fountains=[],torches=[],isFloor=v=>v===1||v===3;
