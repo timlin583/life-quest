@@ -200,14 +200,14 @@ const HUB=(()=>{
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
   addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
   const toWorld=(cx,cy)=>{const r=cv.getBoundingClientRect();return{x:(cx-r.left)/r.width*W+cam.x,y:(cy-r.top)/r.height*H+cam.y}};
+  let dlg=null;const inDlg=(cx_,cy_)=>{if(!dlg||!near)return false;const r=cv.getBoundingClientRect(),x=(cx_-r.left)/r.width*W,y=(cy_-r.top)/r.height*H;return x>=dlg.x&&x<=dlg.x+dlg.w&&y>=dlg.y&&y<=dlg.y+dlg.h};
   const stationAt=w=>ST.find(s=>Math.hypot(w.x-s.x,w.y-(s.y-10))<20);
-  cv.addEventListener('mousedown',e=>{if(!active())return;const w=toWorld(e.clientX,e.clientY),s=stationAt(w);
+  cv.addEventListener('mousedown',e=>{if(!active())return;if(inDlg(e.clientX,e.clientY)){interact();return}const w=toWorld(e.clientX,e.clientY),s=stationAt(w);
     if(s){if(Math.hypot(P.x-s.x,P.y-s.y)<34){near=s;interact()}else goTo(s.x,s.y+12,s)}else goTo(w.x,w.y)});
   cv.addEventListener('mousemove',e=>{const w=toWorld(e.clientX,e.clientY);cv.style.cursor=stationAt(w)?'pointer':'default'});
   cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];touch.on=true;touch.id=t.identifier;touch.ox=touch.mx=t.clientX;touch.oy=touch.my=t.clientY},{passive:false});
   cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){touch.mx=t.clientX;touch.my=t.clientY}},{passive:false});
-  cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id){touch.on=false;if(Math.hypot(touch.mx-touch.ox,touch.my-touch.oy)<8){const w=toWorld(t.clientX,t.clientY),s=stationAt(w);if(s)goTo(s.x,s.y+12,s);else goTo(w.x,w.y)}}});
-  document.querySelector('.hubpad [data-h=act]').addEventListener('touchstart',e=>{e.preventDefault();if(active())interact()},{passive:false});
+  cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id){touch.on=false;if(Math.hypot(touch.mx-touch.ox,touch.my-touch.oy)<10){if(inDlg(t.clientX,t.clientY)){interact();return}const w=toWorld(t.clientX,t.clientY),s=stationAt(w);if(s)goTo(s.x,s.y+12,s);else goTo(w.x,w.y)}}});
   let padA=false;
   function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;AUDIO.play('page',0.6);if(near.id==='train')return trainModal();openSheet(near.id)}
   function trainModal(){const done=!!state.dungeon.cleared.tut;
@@ -449,17 +449,17 @@ const HUB=(()=>{
     ctx.save();ctx.translate(-cx,-cy);
     if(state&&!state.dungeon.cleared.tut&&near?.id!=='train'){const s=ST.find(s=>s.id==='train'),b=Math.round(Math.sin(t*5)*2);ctx.fillStyle='#0a080d';ctx.fillRect(s.x-2,s.y-36+b,5,9);ctx.fillStyle='#ffd84a';ctx.fillRect(s.x-1,s.y-35+b,3,5);ctx.fillRect(s.x-1,s.y-29+b,3,2)}
     // 靠近時：頭上浮出按鍵圖示；其他站點只顯示描邊名牌
-    if(near){const s=near,yy=s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20)+Math.round(Math.sin(t*5)*1.5),key=matchMedia('(pointer:coarse)').matches?'點':'E';
+    if(near){const s=near,yy=s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20)+Math.round(Math.sin(t*5)*1.5),key=TOUCH?'👆':'E';
       ctx.fillStyle='#0a080d';ctx.fillRect(s.x-7,yy-13,15,14);ctx.fillStyle='#f1e7d6';ctx.fillRect(s.x-6,yy-12,13,11);ctx.fillStyle='#b8a888';ctx.fillRect(s.x-6,yy-3,13,2);
       ptext(ctx,key,s.x+1,yy-3,{c:'#2a2233',ol:null,shadow:false,align:'center'})}
     ST.forEach(s=>{if(s===near)return;const d=Math.hypot(P.x-s.x,P.y-s.y);if(d<150){ctx.globalAlpha=Math.min(1,(150-d)/40);ptext(ctx,s.name,s.x,s.y+14,{align:'center',c:'#fff6e0'});ctx.globalAlpha=1}});
     ctx.restore();
-    if(near&&active())drawDialog(near,t);
+    if(near&&active())drawDialog(near,t);else dlg=null;
   }
   // 對話框：底部中央、頭像＋名牌＋打字機效果
   function drawDialog(s,t){const line=s.lines[lineIdx],n=Math.min(line.length,Math.floor(lineT*26)),done=n>=line.length;
     if(done&&lineT>line.length/26+3.2&&s.lines.length>1){lineIdx=(lineIdx+1)%s.lines.length;lineT=0}
-    const bw=Math.min(330,W-162),bh=46,bx=Math.round(Math.max(152,W/2-bw/2)),by=H-bh-6,k=Math.min(1,lineT*6),oy=Math.round((1-k)*8);
+    const narrow=W<440,bw=narrow?W-12:Math.min(330,W-162),bh=46,bx=narrow?6:Math.round(Math.max(152,W/2-bw/2)),by=narrow?H-bh-54:H-bh-6;dlg={x:bx,y:by,w:bw,h:bh};const k=Math.min(1,lineT*6),oy=Math.round((1-k)*8);
     ctx.globalAlpha=k;const y=by+oy;
     ctx.fillStyle='rgba(12,10,18,.92)';ctx.fillRect(bx,y,bw,bh);ctx.strokeStyle='#4a3f58';ctx.lineWidth=1;ctx.strokeRect(bx+.5,y+.5,bw-1,bh-1);ctx.fillStyle='#c8a040';ctx.fillRect(bx+2,y+2,bw-4,1);
     [[bx,y],[bx+bw-3,y],[bx,y+bh-3],[bx+bw-3,y+bh-3]].forEach(([a,b])=>{ctx.fillStyle='#f2c14e';ctx.fillRect(a,b,3,3)});
@@ -469,7 +469,7 @@ const HUB=(()=>{
     ptext(ctx,s.name,bx+48,y+15,{grad:['#ffe9a0','#f2c14e']});
     ptext(ctx,line.slice(0,n),bx+48,y+31,{c:'#f1e7d6',ol:null});
     if(done&&Math.floor(t*2.5)%2===0){ctx.fillStyle='#f2c14e';ctx.fillRect(bx+48+Math.ceil(ctx.measureText(line).width)+3,y+25,4,2);ctx.fillRect(bx+49+Math.ceil(ctx.measureText(line).width)+3,y+27,2,2)}
-    const hint=(matchMedia('(pointer:coarse)').matches?'點「互動」':'E／點擊')+' 打開';ptext(ctx,hint,bx+bw-7,y+bh-6,{align:'right',c:`rgba(242,193,78,${0.65+0.35*Math.sin(t*4)})`,ol:null,shadow:false});
+    const hint=TOUCH?'👆 點這裡打開':'E／點擊 打開';ptext(ctx,hint,bx+bw-7,TOUCH?y+15:y+bh-6,{align:'right',c:`rgba(242,193,78,${0.65+0.35*Math.sin(t*4)})`,ol:null,shadow:false});
     ctx.globalAlpha=1}
   function drawHUD(t,DL){
     if(!state)return;const c=state.char,y0=H-44;
@@ -479,11 +479,11 @@ const HUB=(()=>{
     const bar=(y,k,col)=>{ctx.fillStyle='#0a080d';ctx.fillRect(30,y,108,4);ctx.fillStyle=col;ctx.fillRect(30,y,Math.round(108*Math.max(0,Math.min(1,k))),4)};
     bar(y0+16,c.hp/c.maxHp,'#e2484a');bar(y0+22,c.exp/needExp(c.level),'#4fa4e0');
     spr(ctx,fr('coin',t,8),31,y0+27);ptext(ctx,c.gold+'',42,y0+34,{c:'#ffd84a',ol:null});ptext(ctx,'🎫 '+state.tickets,138,y0+34,{align:'right',ol:null});
-    const d=new Date();ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-30,18,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
+    const d=new Date(),cy_=TOUCH?Math.round(62*W/(cv.getBoundingClientRect().width||W))+10:18;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,TOUCH?W-8:W-30,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
     if(state.settings.fps){ctx.textAlign='left';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(4,4,58,14);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',8,15)}
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
-    if(hintA>0.02&&!near){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText('WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
+    if(hintA>0.02&&!near){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText(TOUCH?'點地面移動・點人物對話':'WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
     const gtxt=!state.flags.board?'▶ 跟著發光腳印，去任務告示板看看':!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?'▶ 到西南邊的訓練場找教官，完成新兵訓練':null;
     if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=6;
       ctx.fillStyle='#5a2a1a';ctx.fillRect(gx-6,gy+3,8,14);ctx.fillRect(gx+gw-2,gy+3,8,14);ctx.fillStyle='#0a080d';ctx.fillRect(gx-6,gy+9,3,3);ctx.fillRect(gx+gw+3,gy+9,3,3);

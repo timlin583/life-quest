@@ -224,3 +224,37 @@ body{background:#05040a}
 .fight canvas{cursor:none}
 .fight{position:relative}
 .rotate-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,8,13,.75);padding:4px 10px;border-radius:6px;pointer-events:none}
+
+/* ===== 觸控介面 ===== */
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body.touch #hubWrap,body.touch .fight-bg{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#hubTop{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+body.touch .hbtn{width:46px;height:46px;font-size:20px}
+.touchpad{display:none!important}
+.tpad{display:none;position:fixed;--u:clamp(46px,11.5vmin,74px);right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:calc(var(--u)*5);height:calc(var(--u)*5);z-index:90;pointer-events:none}
+body.touch .tpad{display:block}
+.tpad button{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:rgba(28,22,36,.62);color:#f1e7d6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font:600 calc(var(--u)*.2)/1.05 'Noto Sans TC',sans-serif;touch-action:none;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.4);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);transition:transform .06s,background .06s}
+.tpad button i{font-style:normal;font-size:calc(var(--u)*.42);line-height:1;filter:drop-shadow(0 1px 0 #000)}
+.tpad button span{margin-top:2px;opacity:.9}
+.tpad button.on,.tpad button:active{transform:scale(.92);background:rgba(242,193,78,.45);border-color:#f2c14e}
+.tpad button.off{opacity:.4}
+.tpad .b-atk{width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);right:calc(var(--u)*.2);bottom:calc(var(--u)*.2);background:rgba(242,193,78,.55);border-color:#f2c14e;color:#1a1205}
+.tpad .b-atk i{font-size:calc(var(--u)*.7)}
+.tpad .b-roll,.tpad .b-hvy,.tpad .b-blk{width:calc(var(--u)*1.2);height:calc(var(--u)*1.2)}
+.tpad .b-roll{right:calc(var(--u)*2.55);bottom:calc(var(--u)*.5)}
+.tpad .b-hvy{right:calc(var(--u)*1.95);bottom:calc(var(--u)*1.95)}
+.tpad .b-blk{right:calc(var(--u)*.5);bottom:calc(var(--u)*2.55)}
+.tpad .b-art,.tpad .b-drk{width:calc(var(--u)*.98);height:calc(var(--u)*.98)}
+.tpad .b-art{right:calc(var(--u)*3.9);bottom:calc(var(--u)*1.55)}
+.tpad .b-drk{right:calc(var(--u)*1.55);bottom:calc(var(--u)*3.9)}
+.tpad .b-lock{width:calc(var(--u)*.75);height:calc(var(--u)*.75);right:calc(var(--u)*3.25);bottom:calc(var(--u)*3.25)}
+.tpad .b-lock i{font-size:calc(var(--u)*.34)}
+.tpad .b-art .cd{position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(rgba(10,8,13,.72) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
+.tpad .b-drk b{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:10px;background:#c0303a;color:#fff;font:700 12px/20px sans-serif;text-align:center}
+body.touch .fight-quit{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));padding:10px 14px;font-size:14px;opacity:.8}
+body.touch .fight canvas{cursor:default}
+@media (orientation:portrait){.tpad{--u:clamp(44px,12.5vmin,70px)}}
+
+.rotate-hint{top:auto;bottom:42%;animation:rhfade 5s forwards}
+@keyframes rhfade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}

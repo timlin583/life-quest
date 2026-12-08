@@ -81,6 +81,16 @@ function ptext(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11
   if(o.grad){const g=ctx.createLinearGradient(0,y-size*0.85,0,y);g.addColorStop(0,o.grad[0]);g.addColorStop(1,o.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=o.c||'#f1e7d6';
   ctx.fillText(s,x,y);if(o.sp!=null)ctx.letterSpacing='0px'}
 function lighten(h,k=0.55){const[r,g,b]=hex2rgb(h);return`rgb(${Math.round(r+(255-r)*k)},${Math.round(g+(255-g)*k)},${Math.round(b+(255-b)*k)})`}
+/* 觸控裝置：一碰到螢幕就切換成觸控介面（筆電觸控螢幕也適用） */
+let TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches;
+const setTouch=v=>{TOUCH=v;document.body&&document.body.classList.toggle('touch',v)};
+addEventListener('touchstart',()=>{if(!TOUCH)setTouch(true)},{passive:true});
+addEventListener('mousemove',e=>{if(TOUCH&&!e.sourceCapabilities?.firesTouchEvents&&matchMedia('(hover:hover)').matches)setTouch(false)});
+const vib=ms=>{try{if(TOUCH&&state&&state.settings.vib!==false&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}};
+const canFS=()=>!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+function toggleFS(){const d=document,el=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
+  const p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}
 const fr=(a,t,fps=8)=>{const l=ATLAS.a[a];return l?l[Math.floor(t*fps)%l.length]:null};
 const sz=n=>{const f=ATLAS.f[n];return f?[f[2],f[3]]:[16,16]};
 const sprHTML=(n,s=2,style='')=>`<canvas class="spr" data-spr="${n}" data-sc="${s}" style="${style}"></canvas>`;
@@ -176,7 +186,7 @@ function migrate(s){
   if(!s.camp)s.camp={};
   if(!s.ach)s.ach={};
   if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
-  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false},s.settings||{});
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true},s.settings||{});
   s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
   s.v=3;return s;
 }
@@ -394,7 +404,7 @@ function renderStats(){
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
-  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optVib').checked=st.vib!==false;
   $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
@@ -543,10 +553,11 @@ function applySettings(){const st=state.settings;AUDIO.set.music=st.music/100;AU
 function bindUI(){
   $('sheetClose').onclick=closeSheet;
   $('sheetBg').addEventListener('mousedown',e=>{if(e.target===$('sheetBg'))closeSheet()});
+  setTouch(TOUCH);if(canFS())$('fsBtn').hidden=false;$('fsBtn').onclick=toggleFS;
   $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
-  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);bindSet('optVib','vib','change',el=>el.checked);
   document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
   $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};

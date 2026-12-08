@@ -30,15 +30,15 @@ const MOBS={
 const TRAIN={id:'tut',name:'0 新兵訓練場',ui:'#3a3424',diff:0.6,waves:1,rooms:10,banner:'wall_banner_yellow',fountain:'blue',tint:null,pool:['goblin'],
   boss:{sprite:'ogre',name:'—'},reward:{exp:40,gold:60,tickets:1},desc:'教官會一步一步教你移動、攻擊、翻滾、格擋與彈反。每完成一個課題才能進下一間。'};
 const TSTAGES=[
-  {t:'移動',d:'用 WASD 走到三個發光的符文上',g:[['rune',3,'踩亮符文']]},
-  {t:'攻擊',d:'把滑鼠移到稻草人身上，按左鍵攻擊',g:[['hit',5,'攻擊稻草人']],dummy:1},
-  {t:'連擊',d:'連續按左鍵打完整套連段，最後一擊最重（揮劍時也能走動）',g:[['combo',2,'打完整套連段']],dummy:1},
-  {t:'蓄力重擊',d:'按住 Shift＋左鍵（或 F）蓄力，放開打出重擊',g:[['heavy',2,'重擊命中']],dummy:1},
-  {t:'翻滾',d:'按空白鍵朝移動方向翻滾，翻滾途中無敵',g:[['roll',3,'翻滾']]},
-  {t:'格擋',d:'教官出招前會閃白光「!」，按住右鍵朝他格擋',g:[['block',2,'擋下攻擊']],trainer:'melee'},
-  {t:'完美彈反',d:'在教官出手的瞬間才按下右鍵＝彈反，接著靠近按左鍵處決',g:[['parry',1,'完美彈反'],['rip',1,'處決']],trainer:'melee'},
-  {t:'閃避紅光',d:'紅光「!!」的衝撞擋不住，看準時機按空白鍵翻滾穿過去',g:[['dodge',2,'翻滾閃避']],trainer:'charger'},
-  {t:'戰技與補血',d:'按 Q 施放戰技「一閃」打中稻草人，再按 E 喝元素瓶',g:[['art',1,'一閃命中'],['drink',1,'喝元素瓶']],dummy:1},
+  {dt:'用左半邊拖曳出虛擬搖桿移動，走到三個發光的符文上',t:'移動',d:'用 WASD 走到三個發光的符文上',g:[['rune',3,'踩亮符文']]},
+  {dt:'點右下角的 ⚔ 攻擊稻草人（會自動瞄準）',t:'攻擊',d:'把滑鼠移到稻草人身上，按左鍵攻擊',g:[['hit',5,'攻擊稻草人']],dummy:1},
+  {dt:'連續點 ⚔ 打完整套連段（揮劍時也能走動）',t:'連擊',d:'連續按左鍵打完整套連段，最後一擊最重（揮劍時也能走動）',g:[['combo',2,'打完整套連段']],dummy:1},
+  {dt:'按住 ⚡ 蓄力，放開打出重擊',t:'蓄力重擊',d:'按住 Shift＋左鍵（或 F）蓄力，放開打出重擊',g:[['heavy',2,'重擊命中']],dummy:1},
+  {dt:'點 💨 朝搖桿方向翻滾，翻滾途中無敵',t:'翻滾',d:'按空白鍵朝移動方向翻滾，翻滾途中無敵',g:[['roll',3,'翻滾']]},
+  {dt:'教官出招前會閃白光「!」，按住 🛡 格擋',t:'格擋',d:'教官出招前會閃白光「!」，按住右鍵朝他格擋',g:[['block',2,'擋下攻擊']],trainer:'melee'},
+  {dt:'在教官出手的瞬間才按 🛡＝彈反，接著點 ⚔ 處決',t:'完美彈反',d:'在教官出手的瞬間才按下右鍵＝彈反，接著靠近按左鍵處決',g:[['parry',1,'完美彈反'],['rip',1,'處決']],trainer:'melee'},
+  {dt:'紅光「!!」的衝撞擋不住，看準時機點 💨 翻滾穿過去',t:'閃避紅光',d:'紅光「!!」的衝撞擋不住，看準時機按空白鍵翻滾穿過去',g:[['dodge',2,'翻滾閃避']],trainer:'charger'},
+  {dt:'點 ✦ 施放戰技「一閃」打中稻草人，再點 🧪 喝元素瓶',t:'戰技與補血',d:'按 Q 施放戰技「一閃」打中稻草人，再按 E 喝元素瓶',g:[['art',1,'一閃命中'],['drink',1,'喝元素瓶']],dummy:1},
   {t:'實戰',d:'把學到的全部用上，擊敗所有哥布林',g:[]},
 ];
 // Boss 招式：每招是一串步驟；ub = 不可格擋（紅光）
@@ -81,12 +81,12 @@ function startDungeon(lid){
   document.body.classList.add('infight');
   const bg=document.createElement('div');bg.className='fight-bg';
   bg.innerHTML=`<div class="fight"><canvas width="${W}" height="${H}"></canvas><div class="rotate-hint">📱 手機橫放更好玩・左半邊拖曳移動</div></div>
-    <button class="btn sm ghost fight-quit" data-q>⏸ 暫停</button><div class="pause hidden"><div class="panel"><h2>暫停</h2><p class="muted">左鍵 攻擊・Shift＋左鍵／F 蓄力重擊・右鍵 格擋（出手瞬間按＝彈反）<br>空白鍵 翻滾・Q 戰技・E 元素瓶・滾輪／1-4 換武器・Tab 鎖定・M 地圖</p><button class="btn" data-resume>繼續戰鬥</button><button class="btn red" data-leave>撤退回營地</button></div></div>
-    <div class="touchpad soul"><button data-t="drink">喝藥</button><button data-t="art">戰技</button><button data-t="heavy">重擊</button><button data-t="block">格擋</button><button data-t="roll">翻滾</button><button class="atk" data-t="light">攻擊</button></div>`;
+    <button class="btn sm ghost fight-quit" data-q>⏸ 暫停</button><div class="pause hidden"><div class="panel"><h2>暫停</h2><p class="muted">${TOUCH?'⚔ 攻擊（自動瞄準）・按住 ⚡ 蓄力重擊・按住 🛡 格擋（出手瞬間按＝彈反）<br>💨 翻滾・✦ 戰技・🧪 元素瓶・◎ 鎖定・左半邊拖曳移動':`左鍵 攻擊・Shift＋左鍵／F 蓄力重擊・右鍵 格擋（出手瞬間按＝彈反）<br>空白鍵 翻滾・Q 戰技・E 元素瓶・滾輪／1-4 換武器・Tab 鎖定・M 地圖`}</p><button class="btn" data-resume>繼續戰鬥</button><button class="btn red" data-leave>撤退回營地</button></div></div>
+    <div class="tpad"><button data-t="light" class="b-atk"><i>⚔</i><span>攻擊</span></button><button data-t="roll" class="b-roll"><i>💨</i><span>翻滾</span></button><button data-t="block" class="b-blk"><i>🛡</i><span>格擋</span></button><button data-t="heavy" class="b-hvy"><i>⚡</i><span>重擊</span></button><button data-t="art" class="b-art"><i>✦</i><span>戰技</span><em class="cd"></em></button><button data-t="drink" class="b-drk"><i>🧪</i><span>喝藥</span><b>3</b></button><button data-t="lock" class="b-lock"><i>◎</i></button></div>`;
   document.body.appendChild(bg);
   const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
   const LT=makeLight(),vig=document.createElement('canvas');
-  const view=pixelView(cv,{h:225,minW:300,maxW:560,maxH:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
+  const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
   // 每關的環境光色：未清場較暗，清場後稍亮
   const AMB={d1:[[72,66,108],[116,108,146]],d2:[[56,84,68],[96,124,104]],d3:[[96,50,50],[140,86,82]]}[L.id]||[[78,70,112],[120,112,150]];
 
@@ -139,14 +139,18 @@ function startDungeon(lid){
   cv.addEventListener('mousedown',e=>{if(paused)return;if(e.button===0){mouseL=true;if(keys.shift){heavyHeld=true;buf('heavy')}else buf('light')}if(e.button===2)blockDown()});
   cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H;mouse.on=true});
   cv.addEventListener('wheel',e=>{e.preventDefault();if(weapons.length>1)swapTo((P.wi+(e.deltaY>0?1:weapons.length-1))%weapons.length)},{passive:false});
-  cv.addEventListener('touchstart',e=>{e.preventDefault();mouse.on=false;const t=e.changedTouches[0];touch.on=true;touch.id=t.identifier;touch.ox=touch.mx=t.clientX;touch.oy=touch.my=t.clientY},{passive:false});
-  cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){touch.mx=t.clientX;touch.my=t.clientY}},{passive:false});
+  // 虛擬搖桿：只在左半邊起手；拖超過半徑時底座會跟著手指走，換方向更靈敏
+  cv.addEventListener('touchstart',e=>{e.preventDefault();mouse.on=false;for(const t of e.changedTouches){if(touch.on)break;if(t.clientX>innerWidth*0.55){buf('light');continue}touch.on=true;touch.id=t.identifier;touch.ox=touch.mx=t.clientX;touch.oy=touch.my=t.clientY}},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){touch.mx=t.clientX;touch.my=t.clientY;const R=Math.min(70,innerHeight*0.12),dx=touch.mx-touch.ox,dy=touch.my-touch.oy,l=Math.hypot(dx,dy);if(l>R){touch.ox+=dx/l*(l-R);touch.oy+=dy/l*(l-R)}}},{passive:false});
+  cv.addEventListener('touchcancel',()=>{touch.on=false});
   cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id)touch.on=false});
-  bg.querySelectorAll('.touchpad button').forEach(b=>{const t=b.dataset.t;
-    const down=e=>{e.preventDefault();mouse.on=false;if(t==='block')blockDown();else if(t==='heavy'){heavyHeld=true;buf('heavy')}else buf(t)};
-    const up=e=>{if(t==='block')blockUp();if(t==='heavy'){heavyHeld=false;heavyRelease()}};
+  bg.querySelectorAll('.tpad button').forEach(b=>{const t=b.dataset.t;
+    const down=e=>{e.preventDefault();e.stopPropagation();mouse.on=false;b.classList.add('on');vib(8);if(t==='block')blockDown();else if(t==='heavy'){heavyHeld=true;buf('heavy')}else if(t==='lock')toggleLock();else buf(t)};
+    const up=e=>{e.preventDefault();b.classList.remove('on');if(t==='block')blockUp();if(t==='heavy'){heavyHeld=false;heavyRelease()}};
+    b.addEventListener('touchcancel',up);
     b.addEventListener('touchstart',down,{passive:false});b.addEventListener('touchend',up);b.addEventListener('mousedown',down);b.addEventListener('mouseup',up)});
-  const pauseEl=bg.querySelector('.pause');
+  const pauseEl=bg.querySelector('.pause'),tb=k=>bg.querySelector('.tpad .b-'+k),tArt=tb('art'),tDrk=tb('drk'),tRoll=tb('roll'),tHvy=tb('hvy'),tLock=tb('lock');let tpSnap='';
+  function syncPad(){if(!TOUCH)return;const k=[P.artT>0?(P.artT/S.artCd).toFixed(2):0,P.flasks,P.st<=0,!!P.lock].join();if(k===tpSnap)return;tpSnap=k;tArt.style.setProperty('--cd',P.artT>0?P.artT/S.artCd:0);tDrk.querySelector('b').textContent=P.flasks;tDrk.classList.toggle('off',P.flasks<=0);tRoll.classList.toggle('off',P.st<=0);tHvy.classList.toggle('off',P.st<=0);tLock.classList.toggle('on',!!P.lock)}
   function togglePause(){if(run.phase!=='play'&&run.phase!=='cine'&&!paused)return;paused=!paused;pauseEl.classList.toggle('hidden',!paused);AUDIO.muffle(paused);if(paused){for(const k in keys)keys[k]=false;mouseL=false;blockUp()}}
   bg.querySelector('[data-q]').onclick=togglePause;bg.querySelector('[data-resume]').onclick=togglePause;bg.querySelector('[data-leave]').onclick=()=>{paused=false;quit()};
   function quit(){if(run.phase==='play'||run.phase==='cine')finish(false,true)}
@@ -209,7 +213,7 @@ function startDungeon(lid){
     if(!hit)return;AUDIO.play('confirm',0.5,1.2);run.tutPing=0.5;
     if(st.g.every((g,j)=>tut.prog[j]>=g[1]))stageDone()}
   function startStage(r){const st=TSTAGES[r.stage];tut.i=r.stage;tut.prog=st.g.map(()=>0);tut.done=false;tut.runes=[];tut.ents=[];
-    lock(r);banner(`課題 ${r.stage+1}／${TSTAGES.length}：${st.t}`,st.d,'#f2c14e',2.6);
+    lock(r);banner(`課題 ${r.stage+1}／${TSTAGES.length}：${st.t}`,TOUCH&&st.dt?st.dt:st.d,'#f2c14e',2.6);
     if(st.g.some(g=>g[0]==='rune'))[[-4,-2],[4,-2],[0,3]].forEach(([dx,dy])=>tut.runes.push({x:(r.cx+dx)*T+8,y:(r.cy+dy)*T+8,on:false}));
     if(st.dummy){const e=mkTrain('dummy',(r.cx+2)*T+8,r.cy*T+12);tut.ents.push(e)}
     if(st.trainer==='melee')tut.ents.push(mkTrain('melee',(r.cx+3)*T+8,r.cy*T+12));
@@ -277,7 +281,7 @@ function startDungeon(lid){
   function finisher(e,c){if(!SET.slow){slow(0.3,0.6);return}
     run.fin={t:0,dur:1.35,x:(P.x+c.x)/2,y:(P.y-9+c.y)/2,ex:c.x,ey:c.y,ang:Math.atan2(c.y-(P.y-9),c.x-P.x)};
     timeScale=0.12;slowT=Math.max(slowT,1.05);AUDIO.slowmo(true);AUDIO.ducking(0.2,1.3);AUDIO.play('unsheathe',0.8,0.7);AUDIO.play('whoosh',0.8,0.55);
-    run.lb=Math.max(run.lb,1.2);freeze=Math.max(freeze,0.08);spark(c.x,c.y,24,run.fin.ang,200);decSlash(e.x,e.y+1,run.fin.ang+Math.PI/2,26)}
+    vib([30,40,60]);run.lb=Math.max(run.lb,1.2);freeze=Math.max(freeze,0.08);spark(c.x,c.y,24,run.fin.ang,200);decSlash(e.x,e.y+1,run.fin.ang+Math.PI/2,26)}
 
   /* ---------- Boss ---------- */
   function spawnBoss(r){const b=L.boss;
@@ -347,11 +351,11 @@ function startDungeon(lid){
       if(P.hp<=0)die();return 'block'}
     // 受傷
     const hyper=a&&a.hyper;if(!hyper){P.act={k:'stun',t:0,dur:0.3};P.blockT=-1;const kb=Math.atan2(P.y-sy,P.x-sx);move(P,Math.cos(kb)*8,Math.sin(kb)*8)}
-    decBlood(P.x,P.y,'#b02020',7,11,Math.atan2(P.y-sy,P.x-sx));P.hp-=Math.round(dmg);P.hurtT=0.3;P.inv=0.45;freeze=Math.max(freeze,0.06);shakeIt(.22);
+    vib(45);decBlood(P.x,P.y,'#b02020',7,11,Math.atan2(P.y-sy,P.x-sx));P.hp-=Math.round(dmg);P.hurtT=0.3;P.inv=0.45;freeze=Math.max(freeze,0.06);shakeIt(.22);
     part(P.x,P.y-12,'#e2484a',10,90,.4,2,false,160);AUDIO.play('hit',0.9,0.8);run.hudA=1;
     if(P.hp<=0)die();return 'hit'}
   function parryFx(x,y,ang){
-    run.parries++;run.imp={t:0,x,y,seed:1+Math.floor(Math.random()*1e6)};freeze=Math.max(freeze,0.12);slow(0.3,0.45);zoom(1.08);shakeIt(.25);
+    vib([20,30,40]);run.parries++;run.imp={t:0,x,y,seed:1+Math.floor(Math.random()*1e6)};freeze=Math.max(freeze,0.12);slow(0.3,0.45);zoom(1.08);shakeIt(.25);
     spark(x,y,34,ang+Math.PI,230);spark(x,y,14,ang,150);rings.push({x,y,r:3,max:30,life:.3,c:'rgba(255,255,255,'});rings.push({x,y,r:2,max:16,life:.2,c:'rgba(255,216,74,'});glints.push({x,y,life:.22,max:.22,s:22});
     if(SET.flash)run.flash=0.5;txt(x,y-18,'彈反！','#ffd84a',1);
     AUDIO.play('clash',1);AUDIO.play('metal',0.5);AUDIO.ducking(0.3,0.7);
@@ -412,7 +416,7 @@ function startDungeon(lid){
 
   /* ---------- 更新 ---------- */
   function update(dt,rdt){
-    run.time+=dt;P.t+=dt;run.lockT+=dt;run.mapT-=rdt;run.hint-=rdt;run.lb=Math.max(0,run.lb-rdt);run.flash=Math.max(0,run.flash-rdt*4);
+    run.time+=dt;P.t+=dt;run.lockT+=dt;run.mapT-=rdt;if(!(TOUCH&&run.banner))run.hint-=rdt;run.lb=Math.max(0,run.lb-rdt);run.flash=Math.max(0,run.flash-rdt*4);
     if(slowT>0){slowT-=rdt;if(slowT<=0){timeScale=1;AUDIO.slowmo(false)}}
     cam.z+=(1-cam.z)*Math.min(1,rdt*5);
     if(run.banner){run.banner.life-=rdt;if(run.banner.life<=0)run.banner=null}
@@ -793,20 +797,20 @@ function startDungeon(lid){
   function drawHUD(){
     ctx.font='11px Cubic11';
     const low=P.hp/S.hp<0.3;const A=Math.max(run.hudA,low?1:0,P.st<S.stamina-1?0.85:0);
-    if(A>0.01){ctx.globalAlpha=A;const x0=W-118,y0=H-44;
+    if(A>0.01){ctx.globalAlpha=A;const x0=TOUCH?12:W-118,y0=TOUCH?12:H-44;
       ctx.fillStyle='rgba(10,8,13,.55)';ctx.fillRect(x0-6,y0-6,118,42);
       spr(ctx,'heart_full',x0-2,y0-3);bar(x0+12,y0-1,86,5,P.hp/S.hp,low?(Math.floor(run.time*4)%2?'#ff3b4b':'#a02020'):'#e2484a');
       bar(x0+12,y0+8,Math.min(86,56+S.stamina*0.2),3,P.st/S.stamina,'#6cc552',P.stLag/S.stamina);
       spr(ctx,'flask_big_red',x0-4,y0+12);ctx.textAlign='left';ctx.fillStyle='#f1e7d6';ctx.fillText('×'+P.flasks,x0+11,y0+25);
       spr(ctx,fr('coin',run.time,8),x0+32,y0+18);ctx.fillStyle='#ffd84a';ctx.fillText(run.coins+'',x0+43,y0+25);
       const w=W_();sprRot(ctx,w.spr,x0+82,y0+21,Math.PI/4,sz(w.spr)[0]/2,sz(w.spr)[1]/2);
-      if(P.artT>0){ctx.strokeStyle='#7fd0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x0+100,y0+21,5,-Math.PI/2,-Math.PI/2+TAU*(1-P.artT/S.artCd));ctx.stroke()}else{ctx.fillStyle='#7fd0ff';ctx.fillText('Q',x0+97,y0+25)}
+      if(P.artT>0){ctx.strokeStyle='#7fd0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x0+100,y0+21,5,-Math.PI/2,-Math.PI/2+TAU*(1-P.artT/S.artCd));ctx.stroke()}else if(!TOUCH){ctx.fillStyle='#7fd0ff';ctx.fillText('Q',x0+97,y0+25)}
       ctx.globalAlpha=1}
     // Boss 血條（下方中央）
-    if(boss&&boss.active&&!boss.dead){const bw=196,bx=Math.round(W/2-bw/2-34),by=H-16;ctx.textAlign='left';ctx.fillStyle='#f1e7d6';ctx.fillText(boss.name+(boss.rage?'　·　第二階段':''),bx,by-5);
+    if(boss&&boss.active&&!boss.dead){const bw=Math.min(196,W-140),bx=Math.round(W/2-bw/2-(TOUCH?0:34)),by=TOUCH?24:H-16;ctx.textAlign='left';ctx.fillStyle='#f1e7d6';ctx.fillText(boss.name+(boss.rage?'　·　第二階段':''),bx,by-5);
       bar(bx,by,bw,4,boss.hp/boss.max,boss.rage?'#ff3b4b':'#c0303a');ctx.fillStyle='#0a080d';ctx.fillRect(bx,by+6,bw,2);ctx.fillStyle=boss.bal>=100?'#ffd84a':'#e8c24a';ctx.fillRect(bx,by+6,Math.round(bw*(boss.bal||0)/100),2)}
     // 小地圖
-    if(!TUT&&(run.mapT>0||run.mapOn)){const mw=12,mh=8,ox=W-6-4*(mw+4),oy=8,al=run.mapOn?1:Math.min(1,run.mapT*2);ctx.globalAlpha=al;
+    if(!TUT&&(run.mapT>0||run.mapOn)){const mw=12,mh=8,ox=TOUCH?Math.round(W/2-2*(mw+4)):W-6-4*(mw+4),oy=8,al=run.mapOn?1:Math.min(1,run.mapT*2);ctx.globalAlpha=al;
       ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(ox-4,oy-4,4*(mw+4)+4,3*(mh+4)+4);
       rooms.forEach(r=>{const known=r.seen||r.links.some(i=>rooms[i].seen);if(!known)return;
         r.links.forEach(i=>{const o=rooms[i];if(o.i<r.i)return;ctx.fillStyle='#5a4e6e';const ax=ox+r.gx*(mw+4)+mw/2,ay=oy+r.gy*(mh+4)+mh/2,bx=ox+o.gx*(mw+4)+mw/2,by=oy+o.gy*(mh+4)+mh/2;ctx.fillRect(Math.min(ax,bx)-1,Math.min(ay,by)-1,Math.abs(bx-ax)+2,Math.abs(by-ay)+2)})});
@@ -814,26 +818,29 @@ function startDungeon(lid){
         ctx.fillStyle=r===run.room?'#f1e7d6':r.seen?'#4a3f58':'#2a2233';ctx.fillRect(x,y,mw,mh);const ic={boss:'#e2484a',chest:'#ffd84a',start:'#6cc552'}[r.type];if(ic){ctx.fillStyle=ic;ctx.fillRect(x+mw/2-2,y+mh/2-2,4,4)}});ctx.globalAlpha=1}
     // 訓練場課題面板
     if(TUT&&tut.i>=0){const st=TSTAGES[tut.i],lines=st.g.length?st.g.map((g,j)=>[`${tut.prog[j]>=g[1]?'✔':'・'} ${g[2]}`,`${Math.min(tut.prog[j],g[1])}／${g[1]}`,tut.prog[j]>=g[1]]):[['・ 擊敗所有哥布林','',false]];
-      ctx.font='11px Cubic11';const pw=Math.max(150,Math.ceil(ctx.measureText(st.d).width)+16),ph=34+lines.length*13,x0=6,y0=6;
+      const sd=TOUCH&&st.dt?st.dt:st.d;ctx.font='11px Cubic11';const pw=Math.min(W-12,Math.max(150,Math.ceil(ctx.measureText(sd).width)+16)),ph=34+lines.length*13,x0=6,y0=TOUCH?50:6;
       ctx.fillStyle='rgba(10,8,13,.78)';ctx.fillRect(x0,y0,pw,ph);ctx.strokeStyle=run.tutPing>0?'#ffd84a':'#4a3f58';ctx.lineWidth=1;ctx.strokeRect(x0+.5,y0+.5,pw-1,ph-1);
-      ctx.textAlign='left';ctx.fillStyle='#f2c14e';ctx.fillText(`課題 ${tut.i+1}／${TSTAGES.length}・${st.t}`,x0+8,y0+13);ctx.fillStyle='#d8cfe0';ctx.fillText(st.d,x0+8,y0+27);
+      ctx.textAlign='left';ctx.fillStyle='#f2c14e';ctx.fillText(`課題 ${tut.i+1}／${TSTAGES.length}・${st.t}`,x0+8,y0+13);ctx.fillStyle='#d8cfe0';ctx.fillText(sd,x0+8,y0+27);
       lines.forEach(([a,b,ok],i)=>{ctx.fillStyle=ok?'#6cc552':'#f1e7d6';ctx.textAlign='left';ctx.fillText(a,x0+8,y0+42+i*13);ctx.textAlign='right';ctx.fillText(b,x0+pw-8,y0+42+i*13)});ctx.textAlign='left'}
     // 教學提示
-    if(run.hint>0){const a=Math.min(1,run.hint);ctx.globalAlpha=a;ctx.fillStyle='rgba(10,8,13,.7)';ctx.fillRect(6,H-74,170,68);ctx.textAlign='left';ctx.fillStyle='#a79bb5';
-      ['左鍵 攻擊（朝游標方向）','Shift＋左鍵／F 蓄力重擊','右鍵 格擋・出手瞬間按＝彈反','空白鍵 翻滾（無敵）','Q 戰技・E 元素瓶・Esc 暫停'].forEach((l,i)=>ctx.fillText(l,10,H-60+i*12));ctx.globalAlpha=1}
+    if(run.hint>0&&!(TOUCH&&run.banner)){const a=Math.min(1,run.hint);ctx.globalAlpha=a;ctx.font='11px Cubic11';ctx.fillStyle='rgba(10,8,13,.7)';ctx.fillRect(6,TOUCH?48:H-74,TOUCH?Math.min(W-12,200):170,68);ctx.textAlign='left';ctx.fillStyle='#a79bb5';
+      (TOUCH?['左半邊拖曳＝移動','⚔ 攻擊（自動瞄準）','按住 ⚡ 蓄力重擊','按住 🛡 格擋・出手瞬間＝彈反','💨 翻滾（無敵）・✦ 戰技・🧪 喝藥']:['左鍵 攻擊（朝游標方向）','Shift＋左鍵／F 蓄力重擊','右鍵 格擋・出手瞬間按＝彈反','空白鍵 翻滾（無敵）','Q 戰技・E 元素瓶・Esc 暫停']).forEach((l,i)=>ctx.fillText(l,10,(TOUCH?62:H-60)+i*12));ctx.globalAlpha=1}
     // 準星
     if(mouse.on&&run.phase==='play'){const x=Math.round(mouse.x),y=Math.round(mouse.y);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x+.5,y+.5,4,0,TAU);ctx.stroke();ctx.fillStyle='#ffd84a';ctx.fillRect(x,y,1,1)}
     if(state.settings.fps){ctx.font='11px Cubic11';ctx.textAlign='left';const fx=TUT?W-64:6,fy=TUT?14:14;ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(fx-2,fy-10,58,13);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',fx,fy)}
     // 虛擬搖桿
-    if(touch.on){const rc=cv.getBoundingClientRect(),k=W/rc.width,ox=(touch.ox-rc.left)*k,oy=(touch.oy-rc.top)*k;let mx=(touch.mx-touch.ox)*k,my=(touch.my-touch.oy)*k;const l=Math.hypot(mx,my);if(l>18){mx=mx/l*18;my=my/l*18}
-      ctx.strokeStyle='rgba(241,231,214,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,20,0,TAU);ctx.stroke();ctx.fillStyle='rgba(241,231,214,.35)';ctx.beginPath();ctx.arc(ox+mx,oy+my,8,0,TAU);ctx.fill()}
+    if(TOUCH){const rc=cv.getBoundingClientRect(),k=W/rc.width,R=Math.min(70,innerHeight*0.12)*k;
+      if(touch.on){const ox=(touch.ox-rc.left)*k,oy=(touch.oy-rc.top)*k;let mx=(touch.mx-touch.ox)*k,my=(touch.my-touch.oy)*k;const l=Math.hypot(mx,my);if(l>R){mx=mx/l*R;my=my/l*R}
+        ctx.fillStyle='rgba(10,8,13,.35)';ctx.beginPath();ctx.arc(ox,oy,R,0,TAU);ctx.fill();ctx.strokeStyle='rgba(241,231,214,.45)';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='rgba(242,193,78,.75)';ctx.beginPath();ctx.arc(ox+mx,oy+my,R*0.42,0,TAU);ctx.fill()}
+      else if(run.phase==='play'){const ox=R+22*k+10,oy=H-R-22*k-10;ctx.strokeStyle='rgba(241,231,214,.18)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(ox,oy,R,0,TAU);ctx.stroke();ctx.fillStyle='rgba(241,231,214,.14)';ctx.beginPath();ctx.arc(ox,oy,R*0.42,0,TAU);ctx.fill();
+        if(run.time<20){ctx.globalAlpha=0.6;ptext(ctx,'拖曳移動',ox,oy+4,{align:'center',ol:null});ctx.globalAlpha=1}}}
   }
 
   /* ---------- 迴圈 / 結束 ---------- */
   let last=performance.now();
   function loop(now){const rdt=Math.min(0.033,(now-last)/1000);last=now;
     FPS.tick(now);if(run.imp){run.imp.t+=rdt;if(run.imp.t>0.36)run.imp=null}if(paused){pollPad()}else if(freeze>0){freeze-=rdt}else update(rdt*timeScale,rdt);
-    draw();if(!done)raf=requestAnimationFrame(loop)}
+    draw();syncPad();if(!done)raf=requestAnimationFrame(loop)}
   raf=requestAnimationFrame(loop);
   window.__game={P,rooms,run,S,tut,cam,occWorld,G,get W(){return W},get H(){return H},get enemies(){return enemies},get boss(){return boss},get orbs(){return orbs},playerHit,startMove:n=>boss&&startMove(n)};
   if(TUT){run.mapT=0;startStage(start)}else banner(L.name,'找到 Boss 房並擊敗牠','#f2c14e',2.2);
