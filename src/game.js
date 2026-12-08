@@ -148,7 +148,7 @@ function startDungeon(lid){
   const W_=()=>WEAPONS[weapons[P.wi]];
   const part=(x,y,c,n=8,sp=80,life=.5,size=2,add=false,g=0)=>{for(let i=0;i<n;i++){const a=Math.random()*TAU,s=sp*(0.3+Math.random());parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:life*(0.6+Math.random()*0.6),max:life,c,size,add,g})}};
   const spark=(x,y,n=20,ang=null,sp=170)=>{for(let i=0;i<n;i++){const a=ang==null?Math.random()*TAU:ang+rnd(-1.1,1.1),s=sp*(0.35+Math.random()*0.9);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-30,life:rnd(.25,.55),max:.55})}};
-  const txt=(x,y,t,c='#fff',big=0)=>texts.push({x:x+rnd(-3,3),y,t,c,big,life:big?1:0.7});
+  const txt=(x,y,t,c='#fff',big=0)=>texts.push({x:x+rnd(-3,3),y,t,c,big,life:big?1:0.75,max:big?1:0.75,vx:rnd(-14,14),age:0});
   const banner=(t,sub,c='#f2c14e',life=1.6)=>{run.banner={t,sub,c,life,max:life}};
   const shakeIt=v=>{shake=Math.max(shake,v*SHAKE)};
   const slow=(ts,dur)=>{if(!SET.slow)return;timeScale=Math.min(timeScale,ts);slowT=Math.max(slowT,dur);AUDIO.slowmo(true)};
@@ -159,7 +159,9 @@ function startDungeon(lid){
   const angDiff=(a,b)=>{const d=a-b;return Math.atan2(Math.sin(d),Math.cos(d))};
   function boxHit(x,y,e){return solidP(x-e.hw,y-e.hh)||solidP(x+e.hw,y-e.hh)||solidP(x-e.hw,y+e.hh)||solidP(x+e.hw,y+e.hh)}
   function move(e,mx,my){let hit=false;const steps=Math.ceil(Math.max(Math.abs(mx),Math.abs(my))/6)||1;
-    for(let i=0;i<steps;i++){const sx=mx/steps,sy=my/steps;if(!boxHit(e.x+sx,e.y,e))e.x+=sx;else hit=true;if(!boxHit(e.x,e.y+sy,e))e.y+=sy;else hit=true}return hit}
+    for(let i=0;i<steps;i++){const sx=mx/steps,sy=my/steps;
+      if(!boxHit(e.x+sx,e.y,e))e.x+=sx;else{hit=true;if(e===P&&sx)for(const k of[3,-3,6,-6])if(!boxHit(e.x+sx,e.y+k,e)){e.y+=Math.sign(k)*Math.min(Math.abs(sx),1);break}}
+      if(!boxHit(e.x,e.y+sy,e))e.y+=sy;else{hit=true;if(e===P&&sy)for(const k of[3,-3,6,-6])if(!boxHit(e.x+k,e.y+sy,e)){e.x+=Math.sign(k)*Math.min(Math.abs(sy),1);break}}}return hit}
   function freeSpot(r,minD=64){for(let k=0;k<60;k++){const tx=Math.floor(rnd(r.x0+1,r.x1)),ty=Math.floor(rnd(r.y0+1,r.y1));
     if(tile(tx,ty)!==1)continue;const x=tx*T+8,y=ty*T+10;if(Math.hypot(x-P.x,y-P.y)>=minD)return{x,y}}return{x:r.cx*T+8,y:r.cy*T+8}}
   const foes=()=>{const l=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&boss.active&&!boss.dead)l.push(boss);return l};
@@ -395,7 +397,7 @@ function startDungeon(lid){
     // 特效
     parts.forEach(p=>{p.vy+=(p.g||0)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.9;p.vy*=p.g?0.97:0.9;p.life-=dt});parts=parts.filter(p=>p.life>0);
     sparks.forEach(p=>{p.vy+=260*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=0.94;p.life-=dt});sparks=sparks.filter(p=>p.life>0);
-    texts.forEach(t=>{t.y-=24*dt;t.life-=dt});texts=texts.filter(t=>t.life>0);
+    texts.forEach(t=>{t.age+=dt;t.y-=(46*Math.max(0,1-t.age*2.4)+6)*dt;t.x+=t.vx*dt*Math.max(0,1-t.age*2);t.life-=dt});texts=texts.filter(t=>t.life>0);
     rings.forEach(r=>{r.life-=dt;r.r+=(r.max-r.r)*Math.min(1,dt*12)});rings=rings.filter(r=>r.life>0);
     slashes.forEach(s=>s.life-=dt);slashes=slashes.filter(s=>s.life>0);
     ghosts.forEach(g=>g.life-=dt);ghosts=ghosts.filter(g=>g.life>0);
@@ -689,7 +691,8 @@ function startDungeon(lid){
     parts.forEach(p=>{ctx.globalAlpha=Math.min(1,p.life/p.max*1.5);if(p.add)ctx.globalCompositeOperation='lighter';ctx.fillStyle=p.c;ctx.fillRect(Math.round(p.x-p.size/2),Math.round(p.y-p.size/2),p.size,p.size);ctx.globalCompositeOperation='source-over'});ctx.globalAlpha=1;
     rings.forEach(r=>{ctx.strokeStyle=r.c+Math.min(1,r.life*2.5).toFixed(2)+')';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*0.6,0,0,TAU);ctx.stroke()});
     ctx.textAlign='center';
-    texts.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life*2.5);ctx.font=`${t.big?'22px':'11px'} Cubic11`;const yy=Math.round(t.y);ctx.fillStyle='#0a080d';ctx.fillText(t.t,Math.round(t.x)+1,yy+1);ctx.fillStyle=t.c;ctx.fillText(t.t,Math.round(t.x),yy)});ctx.globalAlpha=1;
+    texts.forEach(t=>{const pop=t.age<0.09?1+(0.09-t.age)*(t.big?9:6):1;ctx.globalAlpha=Math.min(1,t.life*4);ctx.save();ctx.translate(Math.round(t.x),Math.round(t.y));ctx.scale(pop,pop);
+      ptext(ctx,t.t,0,0,{size:t.big?22:11,align:'center',grad:t.big?['#ffffff',t.c]:null,c:t.c});ctx.restore()});ctx.globalAlpha=1;
     ctx.restore();
 
     // 光影：環境色 × 光源（玩家提燈、火把、噴泉、法術、傳送門），再加泛光
@@ -718,12 +721,16 @@ function startDungeon(lid){
     // 黑邊（Boss 登場／處決）
     const lb=run.phase==='cine'?Math.min(1,(2.8-run.cine)*3):run.lb>0?Math.min(1,run.lb*4):0;
     if(lb>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,24*lb);ctx.fillRect(0,H-24*lb,W,24*lb)}
-    if(run.phase==='cine'&&run.cine<2.1){ctx.textAlign='center';ctx.font='22px Cubic11';ctx.fillStyle='#0a080d';ctx.fillText(L.boss.name,W/2+2,H-40);ctx.fillStyle='#e2484a';ctx.fillText(L.boss.name,W/2,H-42);ctx.font='11px Cubic11';ctx.fillStyle='#f1e7d6';ctx.fillText('— BOSS —',W/2,H-62)}
-    if(run.banner){const b=run.banner,k=b.life/b.max,a=Math.min(1,k*4,(1-k)*8+0.2),y=74;
-      ctx.globalAlpha=a;const gr=ctx.createLinearGradient(0,0,W,0);gr.addColorStop(0,'rgba(10,8,13,0)');gr.addColorStop(0.5,'rgba(10,8,13,.75)');gr.addColorStop(1,'rgba(10,8,13,0)');ctx.fillStyle=gr;ctx.fillRect(0,y-22,W,b.sub?40:30);
-      ctx.textAlign='center';ctx.font='22px Cubic11';ctx.fillStyle='#0a080d';ctx.fillText(b.t,W/2+2,y+2);ctx.fillStyle=b.c;ctx.fillText(b.t,W/2,y);
-      if(b.sub){ctx.font='11px Cubic11';ctx.fillStyle='#f1e7d6';ctx.fillText(b.sub,W/2,y+13)}ctx.globalAlpha=1}
-    if(run.phase==='dead'&&run.deadT>0.5){const a=Math.min(1,(run.deadT-0.5)*1.5);ctx.globalAlpha=a;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-22,W,40);ctx.textAlign='center';ctx.font='22px Cubic11';ctx.fillStyle='#b02020';ctx.fillText('你倒下了',W/2,H/2+4);ctx.globalAlpha=1}
+    if(run.phase==='cine'&&run.cine<2.1){const k=Math.min(1,(2.1-run.cine)*2);ctx.globalAlpha=k;ptext(ctx,'— BOSS —',W/2,H-64,{align:'center',sp:6,c:'#c8a040'});ptext(ctx,L.boss.name,W/2,H-40,{size:22,align:'center',sp:1+6*(1-k),grad:['#ffb0a0','#c0303a']});ctx.globalAlpha=1}
+    if(run.banner){const b=run.banner,age=b.max-b.life,a=Math.min(1,age*6,b.life*3),y=Math.round(H*0.3),grow=1-Math.pow(1-Math.min(1,age*2.6),3);
+      ctx.globalAlpha=a;const gr=ctx.createLinearGradient(0,0,W,0);gr.addColorStop(0,'rgba(8,6,12,0)');gr.addColorStop(0.5,'rgba(8,6,12,.78)');gr.addColorStop(1,'rgba(8,6,12,0)');ctx.fillStyle=gr;ctx.fillRect(0,y-26,W,b.sub?46:36);
+      const lw=Math.round(grow*Math.min(W*0.36,170));ctx.fillStyle=hexA(b.c,0.85);ctx.fillRect(Math.round(W/2-lw),y-24,lw*2,1);ctx.fillRect(Math.round(W/2-lw*0.8),y+(b.sub?19:9),Math.round(lw*1.6),1);
+      [[W/2-lw,y-24],[W/2+lw,y-24]].forEach(([x,yy])=>{ctx.fillStyle=b.c;ctx.fillRect(Math.round(x)-1,yy-1,3,3)});
+      ptext(ctx,b.t,W/2,y+3,{size:22,align:'center',sp:2+10*Math.pow(Math.max(0,1-age*3),2),grad:[lighten(b.c,0.6),b.c]});
+      if(b.sub){ctx.globalAlpha=a*Math.min(1,Math.max(0,(age-0.12)*5));ptext(ctx,b.sub,W/2,y+15+Math.round((1-Math.min(1,age*4))*4),{align:'center',c:'#f1e7d6'})}
+      ctx.globalAlpha=1}
+    if(run.phase==='dead'&&run.deadT>0.5){const a=Math.min(1,(run.deadT-0.5)*1.2);ctx.globalAlpha=a;const g=ctx.createLinearGradient(0,H/2-28,0,H/2+20);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.5,'rgba(0,0,0,.75)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,H/2-28,W,48);
+      ptext(ctx,'你倒下了',W/2,H/2+7,{size:22,align:'center',sp:4+Math.min(10,run.deadT*3),grad:['#ff6a5a','#8a1010'],ol:'#1a0404'});ctx.globalAlpha=1}
     if(run.fade>0){ctx.fillStyle=`rgba(0,0,0,${run.fade})`;ctx.fillRect(0,0,W,H)}
   }
   function hexA(h,a){if(h[0]!=='#')return h;const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${Math.max(0,Math.min(1,a)).toFixed(2)})`}

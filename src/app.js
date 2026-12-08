@@ -63,6 +63,14 @@ function makeLight(){
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
 const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now}}};
+/* 像素文字：8 方向 1px 描邊＋下方投影，可選漸層填色與字距 */
+function ptext(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11`;ctx.textAlign=o.align||'left';ctx.textBaseline='alphabetic';
+  if(o.sp!=null)ctx.letterSpacing=o.sp+'px';x=Math.round(x);y=Math.round(y);const w=size>=22?2:1;
+  if(o.shadow!==false){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText(s,x,y+w+1)}
+  if(o.ol!==null){ctx.fillStyle=o.ol||'#0a080d';for(const[a,b]of[[-w,0],[w,0],[0,-w],[0,w],[-w,-w],[w,-w],[-w,w],[w,w]])ctx.fillText(s,x+a,y+b)}
+  if(o.grad){const g=ctx.createLinearGradient(0,y-size*0.85,0,y);g.addColorStop(0,o.grad[0]);g.addColorStop(1,o.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=o.c||'#f1e7d6';
+  ctx.fillText(s,x,y);if(o.sp!=null)ctx.letterSpacing='0px'}
+function lighten(h,k=0.55){const[r,g,b]=hex2rgb(h);return`rgb(${Math.round(r+(255-r)*k)},${Math.round(g+(255-g)*k)},${Math.round(b+(255-b)*k)})`}
 const fr=(a,t,fps=8)=>{const l=ATLAS.a[a];return l?l[Math.floor(t*fps)%l.length]:null};
 const sz=n=>{const f=ATLAS.f[n];return f?[f[2],f[3]]:[16,16]};
 const sprHTML=(n,s=2,style='')=>`<canvas class="spr" data-spr="${n}" data-sc="${s}" style="${style}"></canvas>`;
