@@ -1,0 +1,530 @@
+'use strict';
+const $=id=>document.getElementById(id);
+/* ================= 素材 ================= */
+const ATLAS=/*__ATLAS__*/;
+const IMG=new Image();
+const imgReady=new Promise(r=>{IMG.onload=()=>r(true);IMG.onerror=()=>r(false)});
+IMG.src='assets/atlas.png';
+function spr(ctx,n,x,y,flip,s=1){
+  const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
+  if(flip){ctx.save();ctx.translate(Math.round(x)+w*s,Math.round(y));ctx.scale(-1,1);ctx.drawImage(IMG,sx,sy,w,h,0,0,w*s,h*s);ctx.restore()}
+  else ctx.drawImage(IMG,sx,sy,w,h,Math.round(x),Math.round(y),w*s,h*s);
+}
+function sprRot(ctx,n,x,y,ang,ox,oy,flipY){ // 以 (ox,oy) 為圖內支點旋轉
+  const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
+  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(ang);if(flipY)ctx.scale(1,-1);
+  ctx.drawImage(IMG,sx,sy,w,h,-ox,-oy,w,h);ctx.restore();
+}
+const TER=new Image();const terReady=new Promise(r=>{TER.onload=()=>r(true);TER.onerror=()=>r(false)});TER.src='assets/terrain.png';
+const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"grass_flowers":[4,1],"grass_tall":[5,1],"dirt":[6,1],"path_fill":[7,1],"sand":[8,1],"snow":[9,1],"water":[10,4],"lava":[11,4],"flagstone":[12,1],"flagstone_b":[13,1],"cobble":[14,1],"plank_h":[15,1],"plank_v":[16,1],"wall_brick":[17,1],"wall_top":[18,1],"path_x":[19,1],"path_n":[20,1],"path_e":[21,1],"path_ne":[22,1],"path_s":[23,1],"path_ns":[24,1],"path_es":[25,1],"path_nes":[26,1],"path_w":[27,1],"path_nw":[28,1],"path_ew":[29,1],"path_new":[30,1],"path_sw":[31,1],"path_nsw":[32,1],"path_esw":[33,1],"path_nesw":[34,1],"shore_x":[35,2],"shore_n":[36,2],"shore_e":[37,2],"shore_ne":[38,2],"shore_s":[39,2],"shore_ns":[40,2],"shore_es":[41,2],"shore_nes":[42,2],"shore_w":[43,2],"shore_nw":[44,2],"shore_ew":[45,2],"shore_new":[46,2],"shore_sw":[47,2],"shore_nsw":[48,2],"shore_esw":[49,2],"shore_nesw":[50,2],"road_x":[51,1],"road_n":[52,1],"road_e":[53,1],"road_ne":[54,1],"road_s":[55,1],"road_ns":[56,1],"road_es":[57,1],"road_nes":[58,1],"road_w":[59,1],"road_nw":[60,1],"road_ew":[61,1],"road_new":[62,1],"road_sw":[63,1],"road_nsw":[64,1],"road_esw":[65,1],"road_nesw":[66,1],"tree":[67,1],"tree_autumn":[68,1],"pine":[69,1],"bush":[70,1],"rock":[71,1],"boulder":[72,1],"stump":[73,1],"fence_h":[74,1],"fence_v":[75,1],"sign":[76,1],"crate":[77,1],"barrel":[78,1],"mushroom":[79,1],"flower_bed":[80,1],"bones":[81,1],"slot":[82,1],"slot_hover":[83,1],"portal":[84,4],"keep":[85,1],"spawn_cave":[86,1]}
+;
+function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
+/* 高解析度、整數倍放大的像素畫布：解決畫面糊的問題 */
+function crisp(cv,LW,LH){const o={S:1};const fit=()=>{const r=cv.getBoundingClientRect(),cssW=r.width||Math.min(innerWidth,innerHeight*16/9);const S=Math.max(1,Math.ceil(cssW*(devicePixelRatio||1)/LW));if(cv.width!==LW*S){cv.width=LW*S;cv.height=LH*S}o.S=S};fit();addEventListener('resize',fit);o.fit=fit;return o}
+const fr=(a,t,fps=8)=>{const l=ATLAS.a[a];return l?l[Math.floor(t*fps)%l.length]:null};
+const sz=n=>{const f=ATLAS.f[n];return f?[f[2],f[3]]:[16,16]};
+const sprHTML=(n,s=2,style='')=>`<canvas class="spr" data-spr="${n}" data-sc="${s}" style="${style}"></canvas>`;
+function hydrate(root=document){
+  root.querySelectorAll('canvas[data-spr]:not([data-ok])').forEach(c=>{
+    const n=c.dataset.spr,s=+c.dataset.sc||2,[w,h]=sz(n);c.width=w;c.height=h;c.style.width=w*s+'px';c.style.height=h*s+'px';
+    spr(c.getContext('2d'),n,0,0);c.dataset.ok=1});
+}
+
+/* ================= 遊戲設定 ================= */
+const DIFF={easy:{label:'簡單',exp:10,gold:5,attr:1,pen:5},normal:{label:'普通',exp:25,gold:12,attr:2,pen:10},hard:{label:'困難',exp:50,gold:25,attr:3,pen:15}};
+const TYPES={
+  study:{label:'學業',attr:'int',icon:'📘',color:'#4fa4e0',flask:'flask_big_blue'},
+  sport:{label:'運動',attr:'str',icon:'💪',color:'#e2484a',flask:'flask_big_red'},
+  life:{label:'生活',attr:'wil',icon:'🏠',color:'#6cc552',flask:'flask_big_green'},
+  social:{label:'社交',attr:'cha',icon:'💬',color:'#f2c14e',flask:'flask_big_yellow'},
+};
+const ATTRS={int:{n:'智力',f:'flask_big_blue',fx:'戰技'},str:{n:'體力',f:'flask_big_red',fx:'攻擊'},wil:{n:'毅力',f:'flask_big_green',fx:'耐力'},cha:{n:'魅力',f:'flask_big_yellow',fx:'爆擊與處決'}};
+const HEROES=[
+  {id:'knight_m',name:'騎士',lv:1,perk:'耐力 +15'},{id:'knight_f',name:'女騎士',lv:1,perk:'耐力 +15'},
+  {id:'elf_m',name:'精靈遊俠',lv:3,perk:'爆擊 +5%'},{id:'elf_f',name:'精靈射手',lv:3,perk:'爆擊 +5%'},
+  {id:'wizard_m',name:'大法師',lv:5,perk:'戰技冷卻 -15%'},{id:'wizard_f',name:'女巫',lv:5,perk:'戰技冷卻 -15%'},
+  {id:'lizard_m',name:'蜥蜴戰士',lv:8,perk:'移動速度 +10%'},{id:'lizard_f',name:'蜥蜴獵手',lv:8,perk:'移動速度 +10%'},
+];
+const sw=(m,st,po,s_,a_,r_)=>({m,st,po,s:s_,a:a_,r:r_});
+const WEAPONS={
+  longsword:{name:'騎士長劍',spr:'weapon_knight_sword',desc:'平衡好用的 3 段連擊',reach:26,arc:1.5,lunge:60,
+    combo:[sw(1.0,12,10,.10,.08,.22),sw(1.1,12,10,.10,.08,.22),sw(1.5,16,20,.14,.09,.32)],heavy:{m:2.2,mx:3.2,st:28,po:45,a:.12,r:.35}},
+  katana:{name:'武士刀',spr:'weapon_katana',desc:'4 段快攻；完美彈反判定 +0.04 秒',price:220,reach:28,arc:1.3,lunge:70,parry:0.04,
+    combo:[sw(.8,10,7,.07,.07,.17),sw(.8,10,7,.07,.07,.17),sw(.9,10,8,.08,.07,.18),sw(1.25,14,16,.11,.08,.28)],heavy:{m:2.0,mx:2.8,st:24,po:30,a:.1,r:.3}},
+  hammer:{name:'巨錘',spr:'weapon_big_hammer',desc:'2 段重擊；揮擊全程霸體、削韌極高',price:300,reach:30,arc:1.9,lunge:40,hyper:true,
+    combo:[sw(1.8,22,40,.22,.10,.38),sw(2.2,26,50,.26,.10,.45)],heavy:{m:3.0,mx:4.2,st:36,po:80,a:.14,r:.5}},
+  goldsword:{name:'黃金劍',spr:'weapon_golden_sword',desc:'爆擊 +10%；處決時回復 10% HP',price:380,reach:26,arc:1.5,lunge:60,crit:0.1,ripHeal:0.1,
+    combo:[sw(1.1,12,10,.10,.08,.22),sw(1.2,12,10,.10,.08,.22),sw(1.6,16,20,.14,.09,.32)],heavy:{m:2.3,mx:3.3,st:28,po:45,a:.12,r:.35}},
+};
+const RELICS={
+  charm:{name:'騎士護符',spr:'flask_small_blue',desc:'元素瓶 +1 瓶',price:150},
+  boots:{name:'疾風之靴',spr:'flask_big_green',desc:'翻滾耐力 -30%、移速 +8%',price:120},
+  clover:{name:'幸運四葉草',spr:'flask_big_yellow',desc:'爆擊 +6%、地牢金幣 +20%',price:200},
+};
+const CAMP=[
+  {id:'library',name:'圖書館',desc:'學業任務 EXP +10%／級',banner:'wall_banner_blue',item:'flask_big_blue'},
+  {id:'gym',name:'訓練場',desc:'運動任務 EXP +10%／級',banner:'wall_banner_red',item:'weapon_big_hammer'},
+  {id:'forge',name:'鍛造屋',desc:'地牢攻擊力 +8%／級',banner:'wall_banner_yellow',item:'weapon_axe'},
+  {id:'market',name:'市集',desc:'地牢金幣 +15%／級',banner:'wall_banner_green',item:'coin_anim_f0'},
+  {id:'shrine',name:'許願池',desc:'完成任務掉寶箱機率 +5%／級',fountain:true},
+];
+const CAMP_COST=[150,350,700];
+const DAILY_PEN=5;
+const needExp=lv=>50+(lv-1)*30;
+const maxHpOf=lv=>100+(lv-1)*10;
+const perkOf=h=>(h||'knight_m').split('_')[0];
+function combatStats(c){
+  const a=c.attrs,r=c.relics||{},p=perkOf(c.hero),camp=(state&&state.camp)||{},w=WEAPONS[c.weapon]||WEAPONS.longsword;
+  return{
+    hp:c.maxHp,
+    atk:Math.round((8+a.str*1.5)*(1+0.08*(camp.forge||0))),
+    art:Math.round(14+a.int*2),
+    artCd:+(Math.max(3,8-a.int*0.05)*(p==='wizard'?0.85:1)).toFixed(1),
+    stamina:Math.round(100+a.wil*2+(p==='knight'?15:0)),
+    stRegen:45*(1+a.wil*0.01),
+    crit:Math.min(0.6,0.05+a.cha*0.01+(r.clover?0.06:0)+(p==='elf'?0.05:0)+(w.crit||0)),
+    ripMul:+(3*(1+a.cha*0.02)).toFixed(2),
+    speed:72*(p==='lizard'?1.1:1)*(r.boots?1.08:1),
+    rollCost:r.boots?14:20,flasks:3+(r.charm?1:0),
+    goldMul:(r.clover?1.2:1)*(1+0.15*(camp.market||0)),
+  };
+}
+const power=S=>Math.round(S.hp*0.6+S.atk*6+S.art*2+S.stamina+S.crit*300);
+
+/* ================= 日期 / 工具 ================= */
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ================= 存檔 ================= */
+const KEY='lifequest.v1';
+let state=null;
+function migrate(s){
+  if(s.tickets==null)s.tickets=1;
+  const c=s.char;
+  if(!c.hero)c.hero='knight_m';
+  if(!c.weapons){c.weapons=['longsword'];if(c.owned&&c.owned.sword)c.weapons.push('goldsword')}
+  c.weapons=[...new Set(c.weapons.map(w=>WEAPONS[w]?w:'longsword'))];if(!c.weapons.includes('longsword'))c.weapons.unshift('longsword');
+  if(!c.weapon||!c.weapons.includes(c.weapon))c.weapon=c.weapons[0];
+  if(!c.relics){c.relics={};if(c.owned){if(c.owned.hat)c.relics.charm=true;if(c.owned.cape)c.relics.boots=true}}
+  if(!s.dungeon){s.dungeon={cleared:{},best:{}};const m={slime:'d1',bat:'d2',demon:'d3'};if(s.boss)for(const k in s.boss.cleared)if(m[k])s.dungeon.cleared[m[k]]=true}
+  if(!s.camp)s.camp={};
+  if(!s.ach)s.ach={};
+  if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100},s.settings||{});
+  s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
+  s.v=3;return s;
+}
+function load(){try{const s=localStorage.getItem(KEY);if(s)state=migrate(JSON.parse(s))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function newState(name,hero){
+  const t=today();
+  return migrate({v:2,lastCheck:t,tickets:1,
+    char:{name,hero,level:1,exp:0,hp:100,maxHp:100,gold:0,attrs:{int:0,str:0,cha:0,wil:0},weapons:['longsword'],weapon:'longsword',relics:{}},
+    quests:[
+      {id:uid(),title:'讀書 1 小時',type:'study',diff:'normal',daily:true,due:'',done:false,doneDate:'',created:t},
+      {id:uid(),title:'去健身房重訓',type:'sport',diff:'normal',daily:true,due:'',done:false,doneDate:'',created:t},
+      {id:uid(),title:'期末專案：完成地牢關卡',type:'study',diff:'hard',daily:false,due:addDays(t,7),done:false,doneDate:'',created:t},
+    ],logs:[{ts:Date.now(),date:t,kind:'start',text:'冒險開始！'}]});
+}
+function log(kind,text,extra={}){state.logs.unshift({ts:Date.now(),date:today(),kind,text,...extra});if(state.logs.length>500)state.logs.length=500}
+function commit(){checkAch();save();render()}
+
+/* ================= 規則 ================= */
+function gainExp(n){
+  const c=state.char;let up=0;c.exp+=n;
+  while(c.exp>=needExp(c.level)){c.exp-=needExp(c.level);c.level++;up++;c.maxHp=maxHpOf(c.level);c.hp=c.maxHp;log('levelup',`升到 Lv.${c.level}！`)}
+  return up;
+}
+function runChecks(){
+  if(!state)return;
+  const t=today(),c=state.char,msgs=[];
+  state.quests.forEach(q=>{
+    if(!q.daily&&!q.done&&q.due&&q.due<t&&!q.penalized){q.penalized=true;const p=DIFF[q.diff].pen;c.hp-=p;log('penalty',`「${q.title}」逾期，HP -${p}`);msgs.push(`「${q.title}」逾期 HP -${p}`)}
+  });
+  if(state.lastCheck&&state.lastCheck<t){
+    const prev=state.lastCheck;
+    state.quests.filter(q=>q.daily&&q.created<=prev&&q.doneDate!==prev).forEach(q=>{c.hp-=DAILY_PEN;log('penalty',`每日任務「${q.title}」沒完成，HP -${DAILY_PEN}`);msgs.push(`每日「${q.title}」沒完成 HP -${DAILY_PEN}`)});
+  }
+  state.lastCheck=t;
+  if(c.hp<=0){
+    const lost=Math.floor(c.gold/2);c.gold-=lost;c.hp=c.maxHp;log('faint',`倒下了…失去 ${lost} 金幣`);commit();
+    modal(`<h2>💀 倒下了</h2><p>拖延太多任務，你體力不支倒下了…<br>失去 <b>${lost}</b> 金幣，HP 已恢復。<br>重新振作，繼續冒險吧！</p>`,[{t:'再接再厲'}]);
+  }else{commit();msgs.slice(0,3).forEach(m=>toast('💔 '+m))}
+}
+function questExpMul(type){const k=state.camp;return 1+0.1*(type==='study'?(k.library||0):type==='sport'?(k.gym||0):0)}
+function completeQuest(id,el){
+  const q=state.quests.find(x=>x.id===id);if(!q)return;
+  const t=today();if(q.daily?q.doneDate===t:q.done)return;
+  const snap=JSON.stringify(state);
+  const d=DIFF[q.diff],ty=TYPES[q.type],c=state.char;
+  q.doneDate=t;if(!q.daily)q.done=true;
+  const exp=Math.round(d.exp*questExpMul(q.type));
+  const up=gainExp(exp);c.gold+=d.gold;c.attrs[ty.attr]+=d.attr;state.tickets++;state.stats.quests++;
+  log('done',`完成「${q.title}」 +${exp} EXP +${d.gold} G`,{type:q.type,exp});
+  commit();AUDIO.play('coin',0.7);
+  floatText(el,`+${exp} EXP  +${d.gold}G`);
+  toast(`✅ 完成「${esc(q.title)}」！${ATTRS[ty.attr].n} +${d.attr}　🎫 +1`,{label:'復原',fn:()=>{state=JSON.parse(snap);save();render();toast('已復原')}});
+  if(up)celebrate();
+  else if(Math.random()<0.15+0.05*(state.camp.shrine||0))setTimeout(openChest,650);
+}
+function deleteQuest(id){
+  const q=state.quests.find(x=>x.id===id);
+  modal(`<h2>放棄任務？</h2><p>確定要刪除「${esc(q.title)}」嗎？</p>`,[{t:'取消',cls:'ghost'},{t:'刪除',cls:'red',fn:()=>{state.quests=state.quests.filter(x=>x.id!==id);commit()}}]);
+}
+/* 隨機寶箱 */
+function openChest(){
+  const r=Math.random(),c=state.char;let txt;
+  if(r<0.6){const g=Math.round(rnd(25,70));c.gold+=g;txt=`💰 ${g} 金幣`}
+  else if(r<0.85){state.tickets++;txt='🎫 挑戰券 ×1'}
+  else{const a=pick(Object.keys(ATTRS));c.attrs[a]+=2;txt=`🧪 ${ATTRS[a].n} +2`}
+  state.stats.chests++;log('chest',`開啟寶箱：${txt}`);commit();AUDIO.play('chest',0.8);AUDIO.play('pickup',0.6);
+  const m=modal(`<h2>🎁 發現寶箱！</h2><canvas class="pix" width="16" height="16" style="width:96px;height:96px"></canvas><p>完成任務時意外掘出一個寶箱…<br>獲得 <b>${txt}</b></p>`,[{t:'收下'}]);
+  const cv=m.querySelector('canvas'),x=cv.getContext('2d'),frames=ATLAS.a.chest_full_open;let i=0;
+  const draw=()=>{x.clearRect(0,0,16,16);spr(x,frames[Math.min(i,frames.length-1)],0,0);if(i++<frames.length)setTimeout(draw,180)};setTimeout(draw,200);
+}
+/* 商店 */
+function buy(kind,id){
+  const c=state.char;
+  if(kind==='potion'){if(c.gold<40)return toast('💸 金幣不足');if(c.hp>=c.maxHp)return toast('HP 已經是滿的');c.gold-=40;c.hp=Math.min(c.maxHp,c.hp+30);log('buy','喝下回復藥水，HP +30');commit();return toast('🧪 HP +30')}
+  const it=kind==='weapon'?WEAPONS[id]:RELICS[id];
+  if(c.gold<it.price)return toast('💸 金幣不足，多完成幾個任務吧！');
+  c.gold-=it.price;
+  if(kind==='weapon'){c.weapons.push(id);c.weapon=id}else c.relics[id]=true;
+  log('buy',`購買「${it.name}」`);commit();AUDIO.play('coins',0.7);AUDIO.play(kind==='weapon'?'unsheathe':'confirm',0.7);toast(`🛒 獲得 ${it.name}！`);
+}
+function upgradeCamp(id){
+  const lv=state.camp[id]||0;if(lv>=3)return;const cost=CAMP_COST[lv];
+  if(state.char.gold<cost)return toast('💸 金幣不足');
+  state.char.gold-=cost;state.camp[id]=lv+1;const f=CAMP.find(x=>x.id===id);
+  log('camp',`${f.name} 升到 Lv.${lv+1}`);commit();AUDIO.play('chop',0.7);AUDIO.play('confirm',0.6);toast(`🏕 ${f.name} 升到 Lv.${lv+1}！`);
+}
+
+/* ================= 成就 ================= */
+const streak=()=>{const days=new Set(state.logs.filter(l=>l.kind==='done').map(l=>l.date));let d=today();if(!days.has(d))d=addDays(d,-1);let n=0;while(days.has(d)){n++;d=addDays(d,-1)}return n};
+const ACH=[
+  {id:'q1',name:'初出茅廬',desc:'完成第 1 個任務',spr:'flask_small_blue',test:s=>s.stats.quests>=1},
+  {id:'q10',name:'勤奮冒險者',desc:'累積完成 10 個任務',spr:'flask_big_blue',test:s=>s.stats.quests>=10},
+  {id:'q50',name:'任務大師',desc:'累積完成 50 個任務',spr:'weapon_lavish_sword',test:s=>s.stats.quests>=50},
+  {id:'s3',name:'三日不輟',desc:'連續 3 天完成任務',spr:'flask_big_green',test:()=>streak()>=3},
+  {id:'s7',name:'一週戰士',desc:'連續 7 天完成任務',spr:'weapon_knight_sword',test:()=>streak()>=7},
+  {id:'lv5',name:'見習英雄',desc:'角色達到 Lv.5',spr:'heart_full',test:s=>s.char.level>=5},
+  {id:'lv10',name:'資深英雄',desc:'角色達到 Lv.10',spr:'weapon_red_gem_sword',test:s=>s.char.level>=10},
+  {id:'f1',name:'專注初體驗',desc:'完成 1 次專注修練',spr:'mana',test:s=>s.stats.focus>=1},
+  {id:'f10',name:'心流大師',desc:'完成 10 次專注修練',spr:'weapon_green_magic_staff',test:s=>s.stats.focus>=10},
+  {id:'b1',name:'討伐者',desc:'打倒第一隻 Boss',spr:'skull',test:s=>s.stats.bosses>=1},
+  {id:'b3',name:'地牢征服者',desc:'通關全部 3 座地牢',spr:'weapon_golden_sword',test:s=>['d1','d2','d3'].every(k=>s.dungeon.cleared[k])},
+  {id:'p30',name:'彈反大師',desc:'累計完美彈反 30 次',spr:'weapon_katana',test:s=>(s.stats.parries||0)>=30},
+  {id:'k100',name:'百人斬',desc:'地牢累積擊倒 100 隻怪物',spr:'weapon_axe',test:s=>s.stats.kills>=100},
+  {id:'g500',name:'小富翁',desc:'同時持有 500 金幣',spr:'coin_anim_f0',test:s=>s.char.gold>=500},
+  {id:'c5',name:'寶箱獵人',desc:'開啟 5 個任務寶箱',spr:'chest_full_open_anim_f1',test:s=>s.stats.chests>=5},
+  {id:'camp',name:'營地建設者',desc:'所有營地設施至少 Lv.1',spr:'column_top',test:s=>CAMP.every(f=>(s.camp[f.id]||0)>=1)},
+];
+function checkAch(){
+  if(!state)return;const got=[];
+  ACH.forEach(a=>{if(!state.ach[a.id]&&a.test(state)){state.ach[a.id]=today();state.char.gold+=30;got.push(a)}});
+  got.forEach((a,i)=>setTimeout(()=>toast(`🏆 解鎖成就「${a.name}」　+30 G`),i*400));
+}
+
+/* ================= 畫面 ================= */
+let filter='active',uiT=0;
+function render(){if(!state)return;renderHero();renderQuests();renderFocusInfo();renderDungeon();renderCamp();renderShop();renderAch();renderStats();renderSettings();hydrate()}
+function renderChips(){
+  $('chips').innerHTML=`<span class="chip">${sprHTML('coin_anim_f0',2)} ${state.char.gold}</span><span class="chip">🎫 ${state.tickets}</span><span class="chip">📅 ${new Date().toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'})}</span>`;
+}
+function renderHero(){
+  const c=state.char,S=combatStats(c),h=HEROES.find(x=>x.id===c.hero);
+  $('hName').textContent=c.name;$('hLv').textContent='Lv.'+c.level;$('hClass').textContent=`${h.name}・${h.perk}`;
+  $('hpTxt').textContent=`${Math.max(c.hp,0)}/${c.maxHp}`;$('hpBar').style.width=Math.max(0,c.hp/c.maxHp*100)+'%';
+  const need=needExp(c.level);$('expTxt').textContent=`${c.exp}/${need}`;$('expBar').style.width=(c.exp/need*100)+'%';
+  $('hAttrs').innerHTML=Object.entries(ATTRS).map(([k,v])=>`<div class="attr" title="影響地牢${v.fx}">${sprHTML(v.f,1.5)} ${v.n}<b>${c.attrs[k]}</b></div>`).join('');
+  $('hPower').innerHTML=`戰鬥力 <b>${power(S)}</b>　・　武器：${WEAPONS[c.weapon].name}　・　元素瓶 ${S.flasks}`;
+}
+function dueTag(q){
+  if(!q.due)return'';const n=dayDiff(today(),q.due);
+  if(q.done)return`<span class="tag">截止 ${q.due.slice(5)}</span>`;
+  if(n<0)return`<span class="tag late">已逾期 ${-n} 天</span>`;
+  if(n===0)return`<span class="tag soon">今天截止</span>`;
+  if(n<=2)return`<span class="tag soon">剩 ${n} 天</span>`;
+  return`<span class="tag">剩 ${n} 天（${q.due.slice(5)}）</span>`;
+}
+function questHTML(q){
+  const t=today(),ty=TYPES[q.type],d=DIFF[q.diff],done=q.daily?q.doneDate===t:q.done;
+  return`<div class="quest ${done?'done':''}" style="--qc:${ty.color}">
+    <div class="ic">${sprHTML(ty.flask,2)}</div>
+    <div class="body"><div class="t">${esc(q.title)}</div>
+      <div class="tags">${q.daily?'<span class="tag daily">每日</span>':''}<span class="tag">${ty.label}</span><span class="tag">${d.label}</span>${dueTag(q)}<span class="tag rw">+${Math.round(d.exp*questExpMul(q.type))} EXP · +${d.gold} G · 🎫1</span></div></div>
+    <div class="qbtns">${done?(q.daily?'<span class="tag ok">今日完成</span>':''):`<button class="btn sm green" data-done="${q.id}">完成</button>`}
+      <button class="btn sm ghost" data-del="${q.id}" title="刪除">✕</button></div></div>`;
+}
+function renderQuests(){
+  const t=today();let html='';
+  if(filter==='active'){
+    const dailies=state.quests.filter(q=>q.daily).sort((a,b)=>(a.doneDate===t)-(b.doneDate===t));
+    const mains=state.quests.filter(q=>!q.daily&&!q.done).sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:1);
+    const left=dailies.filter(q=>q.doneDate!==t).length;
+    html+=`<div class="sec">每日任務 ${dailies.length-left}/${dailies.length}</div>`+(dailies.length?dailies.map(questHTML).join(''):'<div class="empty">還沒有每日任務</div>');
+    html+=`<div class="sec">主線任務</div>`+(mains.length?mains.map(questHTML).join(''):'<div class="empty">目前沒有主線任務，接一個吧！</div>');
+  }else{
+    const done=state.quests.filter(q=>!q.daily&&q.done).sort((a,b)=>a.doneDate<b.doneDate?1:-1);
+    html=done.length?done.map(questHTML).join(''):'<div class="empty">還沒有完成的主線任務</div>';
+  }
+  $('questList').innerHTML=html;
+}
+function renderDungeon(){
+  const S=combatStats(state.char),a=state.char.attrs,D=state.dungeon;
+  
+  $('cStats').innerHTML=[
+    ['❤ 生命',S.hp,`等級 Lv.${state.char.level}`],['⚔ 攻擊',S.atk,`體力 ${a.str}`],['✦ 戰技',S.art,`智力 ${a.int}・冷卻 ${S.artCd}s`],
+    ['⚡ 耐力',S.stamina,`毅力 ${a.wil}`],['💥 爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
+  ].map(([l,v,s])=>`<div class="cstat"><span>${l}</span><b>${v}</b><span>${s}</span></div>`).join('');
+  $('levelList').innerHTML=LEVELS.map((L,i)=>{
+    const locked=i>0&&!D.cleared[LEVELS[i-1].id],cleared=D.cleared[L.id];
+    const rw=cleared?{exp:L.reward.exp>>1,gold:L.reward.gold>>1}:L.reward;
+    return`<div class="level ${locked?'locked':''}" style="--lt:${L.ui}">
+      <div class="boss">${sprHTML(ATLAS.a[L.boss.sprite+'_idle'][0],2.5)}</div>
+      <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">✅ 已通關</span>':''}</div>
+        <div class="d">${locked?`先通關「${LEVELS[i-1].name}」才能進入`:L.desc}</div>
+        ${locked?'':`<div class="tags"><span class="tag">房間 ${L.rooms}</span><span class="tag">Boss：${L.boss.name}</span><span class="tag rw">${cleared?'重複挑戰 ':''}+${rw.exp} EXP · +${rw.gold} G</span>${D.best[L.id]?`<span class="tag">最佳 ${D.best[L.id]}s</span>`:''}</div>
+        <div class="mobs">${L.pool.map(m=>sprHTML(ATLAS.a[m+'_idle'][0],1.5)).join('')}</div>`}
+      </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">🎫 ×1（剩 ${state.tickets}）</small></button>`}</div>`;
+  }).join('');
+}
+function renderCamp(){
+  const k=state.camp;
+  $('campList').innerHTML=CAMP.map(f=>{const lv=k[f.id]||0;
+    return`<div class="card ${lv?'owned':''}"><div class="n">${f.name}</div><div class="stars">${'★'.repeat(lv)}${'☆'.repeat(3-lv)}</div><div class="d">${f.desc}</div>
+      ${lv>=3?'<span class="tag ok">已滿級</span>':`<button class="btn sm" data-camp="${f.id}" ${state.char.gold<CAMP_COST[lv]?'disabled':''}>${lv?'升級':'建造'}　${sprHTML('coin_anim_f0',1.5)} ${CAMP_COST[lv]}</button>`}</div>`}).join('');
+}
+function renderShop(){
+  const c=state.char;
+  const card=(spr,name,desc,price,btn,owned)=>`<div class="card ${owned?'owned':''}"><div class="slot">${sprHTML(spr,3)}</div><div class="n">${name}</div><div class="d">${desc}</div>${owned?'<span class="tag ok">已擁有</span>':`<div class="p">${sprHTML('coin_anim_f0',1.5)} ${price}</div>`}${btn}</div>`;
+  let h='<div class="subh">⚔ 刀劍（設為主武器後帶進地牢；地牢中按 Q 切換）</div><div class="grid">';
+  for(const[id,w]of Object.entries(WEAPONS)){const own=c.weapons.includes(id);
+    h+=card(w.spr,w.name,w.desc,w.price||0,own?`<button class="btn sm ${c.weapon===id?'':'ghost'}" data-equip="${id}">${c.weapon===id?'使用中':'設為主武器'}</button>`:`<button class="btn sm" data-buy="weapon:${id}" ${c.gold<w.price?'disabled':''}>購買</button>`,own)}
+  h+='</div><div class="subh">✦ 護符（持有就生效）</div><div class="grid">';
+  for(const[id,r]of Object.entries(RELICS)){const own=c.relics[id];h+=card(r.spr,r.name,r.desc,r.price,own?'':`<button class="btn sm" data-buy="relic:${id}" ${c.gold<r.price?'disabled':''}>購買</button>`,own)}
+  h+='</div><div class="subh">🧪 道具</div><div class="grid">'+card('flask_big_red','回復藥水','立刻恢復 30 HP',40,`<button class="btn sm" data-buy="potion:p" ${c.gold<40?'disabled':''}>購買並使用</button>`)+'</div>';
+  $('shopList').innerHTML=h;
+}
+function renderAch(){
+  const n=ACH.filter(a=>state.ach[a.id]).length;$('achCount').textContent=`${n} / ${ACH.length}`;
+  $('achList').innerHTML=ACH.map(a=>{const got=state.ach[a.id];return`<div class="card ach ${got?'got':''}"><div class="slot">${sprHTML(a.spr,3)}</div><div class="n">${a.name}</div><div class="d">${a.desc}</div>${got?`<span class="tag ok">${got} 解鎖</span>`:'<span class="tag">未解鎖・獎勵 30 G</span>'}</div>`}).join('');
+}
+function renderStats(){
+  const dl=state.logs.filter(l=>l.kind==='done'),st=state.stats;
+  $('kpis').innerHTML=`<div class="kpi"><b>${st.quests}</b><span>完成任務</span></div><div class="kpi"><b>${streak()}</b><span>連續天數 🔥</span></div><div class="kpi"><b>${st.focusMin}</b><span>專注分鐘</span></div><div class="kpi"><b>${st.kills}</b><span>地牢擊倒數</span></div>`;
+  const t=today(),days=[...Array(7)].map((_,i)=>addDays(t,i-6)),counts=days.map(d=>dl.filter(l=>l.date===d).length),max=Math.max(4,...counts);
+  const W=420,bw=36,gap=(W-40-bw*7)/6;
+  let svg=`<svg viewBox="0 0 ${W} 150" width="100%" style="max-width:560px;display:block;font-family:Cubic11">`;
+  days.forEach((d,i)=>{const x=20+i*(bw+gap),h=counts[i]/max*100,y=115-h;
+    svg+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${d===t?'#f2c14e':'#4fa4e0'}"/><rect x="${x}" y="${y}" width="${bw}" height="4" fill="rgba(255,255,255,.3)"/>`+
+      `<text x="${x+bw/2}" y="${y-6}" fill="#f1e7d6" font-size="13" text-anchor="middle">${counts[i]}</text><text x="${x+bw/2}" y="136" fill="#a79bb5" font-size="12" text-anchor="middle">${d.slice(5).replace('-','/')}</text>`});
+  $('weekChart').innerHTML=svg+`<line x1="10" y1="115" x2="${W-10}" y2="115" stroke="#0a080d" stroke-width="3"/></svg>`;
+  const tc=Object.keys(TYPES).map(k=>[k,dl.filter(l=>l.type===k).length]),tm=Math.max(1,...tc.map(x=>x[1]));
+  $('typeChart').innerHTML=tc.map(([k,n])=>`<div class="hbar"><span>${TYPES[k].icon} ${TYPES[k].label}</span><div class="track"><i style="width:${n/tm*100}%;background:${TYPES[k].color}"></i></div><span>${n}</span></div>`).join('');
+  const icon={done:'✅',penalty:'💔',levelup:'⭐',buy:'🛒',faint:'💀',start:'🚩',boss:'👹',dungeon:'⚔',focus:'🍅',chest:'🎁',camp:'🏕'};
+  $('logList').innerHTML=state.logs.slice(0,50).map(l=>{const d=new Date(l.ts);return`<div><time>${l.date.slice(5)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span>${icon[l.kind]||'•'} ${esc(l.text)}</span></div>`}).join('');
+}
+function renderSettings(){
+  const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;
+  $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
+}
+
+/* ---------- 角色場景（側欄 / 專注 / 營地 / logo） ---------- */
+function drawRoomBg(x,W,Hh,banners){
+  for(let i=0;i<W/16;i++){spr(x,'wall_top_mid',i*16,0);spr(x,banners&&banners[i]?banners[i]:'wall_mid',i*16,16)}
+  for(let j=2;j<Hh/16;j++)for(let i=0;i<W/16;i++)spr(x,(i*7+j*3)%9===0?'floor_3':(i+j)%5===0?'floor_2':'floor_1',i*16,j*16);
+}
+function vignette(x,W,H,a=.7){const g=x.createRadialGradient(W/2,H*0.6,H*0.15,W/2,H*0.6,W*0.7);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(5,3,10,${a})`);x.fillStyle=g;x.fillRect(0,0,W,H)}
+function drawHeroAt(x,hero,weapon,cx,fy,t,anim='idle',face=false){
+  const n=fr(hero+'_'+anim,t,anim==='run'?10:6),[w,h]=sz(n);
+  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(cx,fy,6,2,0,0,7);x.fill();
+  if(weapon){const W=WEAPONS[weapon];sprRot(x,W.spr,cx+(face?-5:5),fy-9,face?-0.5:0.5,W.hold[0],W.hold[1])}
+  spr(x,n,cx-w/2,fy-h+1,face);
+}
+function drawHeroScene(t){
+  const cv=$('heroScene');if(!cv||!state||!$('v-stats').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  drawRoomBg(x,96,72,{0:'wall_banner_red',5:'wall_banner_red'});
+  spr(x,'wall_fountain_top',40,0);spr(x,fr('wall_fountain_mid_blue',t,6),40,16);spr(x,fr('wall_fountain_basin_blue',t,6),40,32);
+  spr(x,'column_top',8,24);spr(x,'column_mid',8,40);spr(x,'column_base',8,56);spr(x,'column_top',72,24);spr(x,'column_mid',72,40);spr(x,'column_base',72,56);
+  drawHeroAt(x,state.char.hero,state.char.weapon,48,66,t);
+  vignette(x,96,72,.6);
+}
+let focusRun=null;
+function drawFocusScene(t){
+  const cv=$('focusScene');if(!cv||!state||!$('v-focus').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  drawRoomBg(x,96,72,{1:'wall_banner_blue',4:'wall_banner_blue'});
+  spr(x,'mini_carpet_blue',40,48);
+  const on=!!focusRun;
+  if(on){ // 魔法陣光
+    const g=x.createRadialGradient(48,58,2,48,58,30);g.addColorStop(0,'rgba(120,190,255,.55)');g.addColorStop(1,'rgba(120,190,255,0)');x.fillStyle=g;x.fillRect(0,0,96,72);
+    for(let i=0;i<6;i++){const a=t*1.5+i*Math.PI/3,px=48+Math.cos(a)*14,py=56+Math.sin(a)*5-((t*20+i*9)%24);x.fillStyle=i%2?'#bfe3ff':'#7fd0ff';x.fillRect(Math.round(px),Math.round(py),1,1)}
+  }
+  drawHeroAt(x,state.char.hero,on?null:state.char.weapon,48,62,t,'idle');
+  vignette(x,96,72,on?.75:.6);
+}
+function drawCampScene(t){
+  const cv=$('campScene');if(!cv||!state||!$('v-camp').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#000';x.fillRect(0,0,176,80);
+  for(let j=2;j<5;j++)for(let i=0;i<11;i++)spr(x,(i*5+j*3)%7===0?'floor_2':'floor_1',i*16,j*16);
+  for(let i=0;i<11;i++){spr(x,'wall_top_mid',i*16,0);spr(x,'wall_mid',i*16,16)}
+  CAMP.forEach((f,k)=>{const lv=state.camp[f.id]||0,px=8+k*34;
+    if(!lv){x.globalAlpha=.35}
+    if(f.fountain){spr(x,'wall_fountain_top',px+8,0);spr(x,fr('wall_fountain_mid_blue',t,6),px+8,16);spr(x,fr('wall_fountain_basin_blue',t,6),px+8,32)}
+    else{spr(x,f.banner,px+8,16);const[w,h]=sz(f.item);spr(x,f.item==='coin_anim_f0'?fr('coin',t,8):f.item,px+16-w/2,52-h)}
+    x.globalAlpha=1;
+    x.font='11px Cubic11';x.textAlign='center';x.fillStyle=lv?'#f2c14e':'#6d6278';x.fillText(lv?'Lv'+lv:'空地',px+16,75);
+  });
+  drawHeroAt(x,state.char.hero,state.char.weapon,88+Math.sin(t*0.6)*60,64,t,'run',Math.cos(t*0.6)<0);
+  vignette(x,176,80,.5);
+}
+function uiLoop(){uiT+=0.1;drawHeroScene(uiT);drawFocusScene(uiT);drawCampScene(uiT)}
+
+/* ---------- 專注 ---------- */
+let fMin=25,fType='study';
+function renderFocusInfo(){
+  if(focusRun)return;
+  $('fTimer').textContent=String(fMin).padStart(2,'0')+':00';
+  const st=state.stats,a=ATTRS[TYPES[fType].attr];
+  $('fInfo').innerHTML=`完成可獲得 <b style="color:var(--gold)">+${Math.round(fMin*1.2)} EXP・+${Math.round(fMin*0.6)} G・${a.n} +${Math.ceil(fMin/15)}・🎫 +1</b><br>修練中切到別的分頁或 App 超過 15 秒就會失敗喔！<br>已累積專注 ${st.focus} 次・${st.focusMin} 分鐘`;
+}
+function startFocus(){
+  focusRun={end:Date.now()+fMin*60000,min:fMin,type:fType,hiddenAt:0,iv:0};
+  $('fSetup').style.display='none';$('fRunning').style.display='';
+  $('fInfo').innerHTML=`🔥 ${TYPES[fType].label}修練中…保持專注，不要離開這個頁面！`;
+  focusRun.iv=setInterval(tickFocus,250);tickFocus();
+}
+function tickFocus(){
+  if(!focusRun)return;const left=Math.max(0,focusRun.end-Date.now()),tot=focusRun.min*60000;
+  const s=Math.ceil(left/1000);$('fTimer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  $('fBar').style.width=((1-left/tot)*100)+'%';
+  document.title=focusRun?`🍅 ${$('fTimer').textContent} 專注中`:document.title;
+  if(left<=0)endFocus(true);
+}
+function endFocus(ok,reason){
+  if(!focusRun)return;const f=focusRun;clearInterval(f.iv);focusRun=null;document.title='Life Quest 像素生活養成器';
+  $('fSetup').style.display='';$('fRunning').style.display='none';
+  if(ok){
+    const c=state.char,exp=Math.round(f.min*1.2),g=Math.round(f.min*0.6),at=TYPES[f.type].attr,ap=Math.ceil(f.min/15);
+    const up=gainExp(exp);c.gold+=g;c.attrs[at]+=ap;state.tickets++;state.stats.focus++;state.stats.focusMin+=f.min;
+    log('focus',`專注修練 ${f.min} 分鐘（${TYPES[f.type].label}）+${exp} EXP`);commit();
+    modal(`<h2>🍅 修練完成！</h2><p>你專注了 <b>${f.min}</b> 分鐘，太強了！<br>+${exp} EXP・+${g} G・${ATTRS[at].n} +${ap}・🎫 +1</p>`,[{t:'繼續加油',fn:()=>{if(up)celebrate()}}]);
+  }else{
+    log('focus',`專注修練中斷（${reason||'放棄'}）`);commit();
+    modal(`<h2>修練中斷</h2><p>${reason||'你放棄了這次修練。'}<br>沒關係，休息一下再挑戰！</p>`,[{t:'好'}]);
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!focusRun)return;
+  if(document.hidden)focusRun.hiddenAt=Date.now();
+  else if(focusRun.hiddenAt&&Date.now()-focusRun.hiddenAt>15000)endFocus(false,'你離開頁面超過 15 秒，修練被打斷了。');
+  else focusRun.hiddenAt=0;
+});
+
+/* ---------- 特效 / 視窗 ---------- */
+function toast(html,action){
+  const box=$('toasts');
+  if(action)box.querySelectorAll('.toast.act').forEach(t=>t.remove());
+  while(box.children.length>=3)box.firstElementChild.remove();
+  const el=document.createElement('div');el.className='toast'+(action?' act':'');el.innerHTML=`<span>${html}</span>`;
+  if(action){const b=document.createElement('button');b.className='btn sm ghost';b.textContent=action.label;b.onclick=()=>{action.fn();el.remove()};el.appendChild(b)}
+  box.appendChild(el);setTimeout(()=>el.remove(),action?6000:3200);
+}
+function floatText(el,txt){
+  const r=el?el.getBoundingClientRect():{left:innerWidth/2,top:innerHeight/2};
+  const f=document.createElement('div');f.className='float';f.textContent=txt;f.style.left=(r.left-30)+'px';f.style.top=(r.top-10)+'px';
+  document.body.appendChild(f);setTimeout(()=>f.remove(),1200);
+}
+function celebrate(){
+  AUDIO.play('levelup',0.8);
+  for(let i=0;i<30;i++){const sp=document.createElement('div');sp.className='spark';sp.style.left=(innerWidth/2)+'px';sp.style.top=(innerHeight/2)+'px';
+    const a=Math.random()*Math.PI*2,d=80+Math.random()*140;sp.style.setProperty('--dx',Math.cos(a)*d+'px');sp.style.setProperty('--dy',Math.sin(a)*d+'px');
+    sp.style.background=['#f2c14e','#4fa4e0','#6cc552','#fff'][i%4];document.body.appendChild(sp);setTimeout(()=>sp.remove(),900)}
+  const lv=state.char.level,unl=HEROES.filter(h=>h.lv===lv);
+  setTimeout(()=>modal(`<h2>⭐ LEVEL UP!</h2><p>升到 <b>Lv.${lv}</b>！HP 全滿、上限提升。${unl.length?`<br>🔓 解鎖新職業：${unl.map(h=>h.name).join('、')}（到篝火切換）`:''}</p>`,[{t:'太好了！'}]),450);
+}
+function modal(html,buttons){
+  const bg=document.createElement('div');bg.className='modal-bg';
+  bg.innerHTML=`<div class="panel modal">${html}<div class="mbtns"></div></div>`;
+  const box=bg.querySelector('.mbtns');
+  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.cls||'');el.textContent=b.t;el.onclick=()=>{if(b.fn&&b.fn()===false)return;bg.remove()};box.appendChild(el)});
+  document.body.appendChild(bg);hydrate(bg);return bg;
+}
+function createCharacter(){
+  let hero='knight_m';
+  const bg=modal(`<h2>建立英雄</h2><p>選擇你的英雄，開始把生活變成冒險！<br><small>其他職業會在升級後解鎖</small></p>
+    <div class="heroes" id="newHeroes" style="margin-bottom:14px">${HEROES.map(h=>`<button class="hopt ${h.id===hero?'on':''}" data-h="${h.id}" ${h.lv>1?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${h.lv>1?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('')}</div>
+    <input id="nm" placeholder="角色名稱" maxlength="12" style="width:100%;margin-bottom:12px;text-align:center">`,
+    [{t:'開始冒險 ▶',fn:()=>{const n=bg.querySelector('#nm').value.trim();if(!n){bg.querySelector('#nm').focus();return false}
+      state=newState(n,hero);applySettings();commit();toast('🚩 冒險開始！跟著發光腳印走到任務告示板')}}]);
+  bg.querySelector('#newHeroes').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;hero=b.dataset.h;bg.querySelectorAll('#newHeroes .hopt').forEach(x=>x.classList.toggle('on',x===b))};
+  setTimeout(()=>bg.querySelector('#nm').focus(),50);
+}
+
+/* ---------- 事件 ---------- */
+const SHEETS={quests:{t:'任務告示板',n:'knight_f'},focus:{t:'修練祭壇・專注修練',n:'wizard_m'},dungeon:{t:'地牢之門',n:null},camp:{t:'營地工頭・設施建造',n:'lizard_m'},
+  shop:{t:'旅行商人',n:'elf_f'},ach:{t:'英靈碑・成就',n:null},stats:{t:'冒險日誌',n:'wizard_f'},settings:{t:'篝火・休息',n:null}};
+let sheetOpen=null;
+function openSheet(v){
+  sheetOpen=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  $('sheetTitle').textContent=SHEETS[v].t;$('sheetNpc').innerHTML=SHEETS[v].n?sprHTML(SHEETS[v].n+'_idle_anim_f1',2):'';
+  $('sheetBg').classList.remove('hidden');render();$('sheetBody').scrollTop=0;AUDIO.play('book_open',0.7);AUDIO.muffle(true);
+}
+function closeSheet(){if(!sheetOpen)return;sheetOpen=null;$('sheetBg').classList.add('hidden');AUDIO.play('book_close',0.5);AUDIO.muffle(false)}
+function applySettings(){const st=state.settings;AUDIO.set.music=st.music/100;AUDIO.set.sfx=st.sfx/100;AUDIO.apply()}
+function bindUI(){
+  $('sheetClose').onclick=closeSheet;
+  $('sheetBg').addEventListener('mousedown',e=>{if(e.target===$('sheetBg'))closeSheet()});
+  $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
+  const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
+  bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);
+  document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
+    document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
+  $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};
+  $('addForm').onsubmit=e=>{e.preventDefault();if(!state)return;const F=$('addForm'),f=new FormData(F),title=f.get('title').trim();if(!title)return;
+    const daily=!!f.get('daily');
+    state.quests.push({id:uid(),title,type:f.get('type'),diff:f.get('diff'),daily,due:daily?'':(f.get('due')||''),done:false,doneDate:'',created:today()});
+    F.reset();F.diff.value='normal';$('dueWrap').style.display='';filter='active';
+    document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==='active'));commit();toast('📜 接下新任務！')};
+  $('questList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.done)completeQuest(b.dataset.done,b);if(b.dataset.del)deleteQuest(b.dataset.del)};
+  $('levelList').onclick=e=>{const b=e.target.closest('button[data-go]');if(b){if(state.tickets<1)return toast('🎫 挑戰券不足');closeSheet();startDungeon(b.dataset.go)}};
+  $('campList').onclick=e=>{const b=e.target.closest('button[data-camp]');if(b)upgradeCamp(b.dataset.camp)};
+  $('shopList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.buy){const[k,id]=b.dataset.buy.split(':');buy(k,id)}
+    if(b.dataset.equip){state.char.weapon=b.dataset.equip;commit()}};
+  $('heroOpts').onclick=e=>{const b=e.target.closest('button[data-hero]');if(!b||b.disabled)return;state.char.hero=b.dataset.hero;commit();toast('🎭 職業已切換')};
+  $('fMins').onclick=e=>{const b=e.target.closest('.opt');if(!b||focusRun)return;fMin=+b.dataset.m;$('fMins').querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b));renderFocusInfo()};
+  $('fType').onclick=e=>{const b=e.target.closest('.opt');if(!b||focusRun)return;fType=b.dataset.t;$('fType').querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b));renderFocusInfo()};
+  $('fStart').onclick=startFocus;
+  $('fStop').onclick=()=>modal('<h2>放棄修練？</h2><p>現在放棄就拿不到獎勵喔。</p>',[{t:'繼續修練',cls:'ghost'},{t:'放棄',cls:'red',fn:()=>endFocus(false)}]);
+  $('renameBtn').onclick=()=>{const n=$('renameInput').value.trim();if(!n)return;state.char.name=n;commit();toast('名稱已更新')};
+  $('exportBtn').onclick=()=>{$('exportBox').value=JSON.stringify(state)};
+  $('copyBtn').onclick=async()=>{if(!$('exportBox').value)$('exportBox').value=JSON.stringify(state);
+    try{await navigator.clipboard.writeText($('exportBox').value);toast('📋 已複製存檔')}catch(e){$('exportBox').select();toast('請手動複製文字框內容')}};
+  $('importBtn').onclick=()=>{try{const s=JSON.parse($('importBox').value);if(!s.char||!Array.isArray(s.quests))throw 0;state=migrate(s);commit();$('importBox').value='';toast('📥 匯入成功')}catch(e){toast('❌ 存檔格式不正確')}};
+  $('resetBtn').onclick=()=>modal('<h2>重新開始</h2><p>這會刪除角色和所有紀錄，無法復原。<br>建議先匯出存檔。</p>',[{t:'取消',cls:'ghost'},{t:'確定刪除',cls:'red',fn:()=>{try{localStorage.removeItem(KEY)}catch(e){}state=null;setTimeout(createCharacter,50)}}]);
+}
+
+/* ---------- 啟動 ---------- */
+(async function boot(){
+  bindUI();
+  await imgReady;await terReady;
+  try{await document.fonts.load('16px Cubic11')}catch(e){}
+  // 背景地磚
+  const bgc=document.createElement('canvas');bgc.width=32;bgc.height=32;const bx=bgc.getContext('2d');
+  spr(bx,'floor_1',0,0);spr(bx,'floor_2',16,0);spr(bx,'floor_1',0,16);spr(bx,'floor_3',16,16);
+  document.body.style.setProperty('--floor',`url(${bgc.toDataURL()})`);
+  load();
+  if(state){applySettings();runChecks()}else createCharacter();
+  HUB.start();
+  setInterval(uiLoop,100);
+  setInterval(()=>{if(state&&state.lastCheck!==today())runChecks()},60000);
+})();
