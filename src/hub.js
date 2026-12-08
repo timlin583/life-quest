@@ -23,7 +23,7 @@ const HUB=(()=>{
   const P={x:tx_(16),y:ty_(15),face:1,t:0,moving:false,hw:4,hh:2.5,stepT:0,tx:null,ty:null,auto:null,path:null,stuck:0,retried:false};
   window.__hub={P,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
   const cam={x:0,y:0};let near=null,lastNear=null,lineIdx=0,lineT=0,hintA=1,started=false;
-  let embers=[],spray=[],flies=[],birdT=3,glints=[];
+  let embers=[],spray=[],flies=[],birdT=3,glints=[],leaves=[];
   const keys={},touch={on:false,id:null,ox:0,oy:0,mx:0,my:0};
 
   /* ---------- 地形 ---------- */
@@ -53,7 +53,9 @@ const HUB=(()=>{
     path([[12,14],[9,14],[9,15],[6,15],[6,17]]);path([[14,16],[12,19],[11,19]]);path([[18,16],[22,19]]);
     // 水邊高草、花
     for(let y=4;y<MH;y++)for(let x=0;x<MW;x++){if(at(x,y)!=='g')continue;const nearW=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>at(x+a,y+b)==='w');const r=rr();
-      if(nearW&&r<0.35)set(x,y,'tall');else if(r<0.05)set(x,y,'flowers');else if(r<0.1)set(x,y,'g2');else if(r<0.13)set(x,y,'lit')}
+      if(nearW&&r<0.6)set(x,y,'tall');else if(r<0.05)set(x,y,'flowers');else if(r<0.1)set(x,y,'g2');else if(r<0.13)set(x,y,'lit')}
+    // 零星的高草叢（走過去會被撥開）
+    [[24,9],[26,15],[18,21],[33,21],[36,7],[13,23],[27,23],[3,8],[20,8],[37,18]].forEach(([cx,cy])=>{for(let y=cy-2;y<=cy+2;y++)for(let x=cx-2;x<=cx+2;x++){const v=at(x,y);if((v==='g'||v==='g2'||v==='lit')&&Math.hypot(x-cx,(y-cy)*1.2)<1.9+rr()*0.8)set(x,y,'tall')}});
   }
   const blocked=(x,y)=>['top','cliff','fall','w','X'].includes(at(x,y));
   function placeProps(){
@@ -162,11 +164,11 @@ const HUB=(()=>{
 
   /* ---------- 預先繪製地面 ---------- */
   const ground=document.createElement('canvas');ground.width=MW*T;ground.height=MH*T;
-  const waterTiles=[];
+  const waterTiles=[],grassCells=[];let waterClip=null,reflProps=[];
   function buildGround(){
     const x=ground.getContext('2d');x.imageSmoothingEnabled=false;
     for(let y=0;y<MH;y++)for(let xx=0;xx<MW;xx++){const v=at(xx,y),px=xx*T,py=y*T;
-      const base=v==='g2'?'grass_b':v==='lit'?'grass_lit':v==='flowers'?'grass_flowers':v==='tall'?'grass_tall':'grass';
+      const base=v==='g2'?'grass_b':v==='lit'?'grass_lit':v==='flowers'?'grass_flowers':v==='tall'?'grass_b':'grass';
       if(v==='top'){ter(x,'grass_c',px,py);if((xx*7+y*3)%5===0)ter(x,'bush',px,py)}
       else if(v==='cliff'){ter(x,y===2?'wall_top':'wall_brick',px,py);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(px,py,T,T)}
       else if(v==='plaza'){ter(x,(xx+y)%3?'flagstone':'flagstone_b',px,py)}
@@ -175,7 +177,13 @@ const HUB=(()=>{
       else if(v==='p'){ter(x,'grass',px,py);const m=['n','e','s','w'].filter((d,i)=>{const[a,b]=[[0,-1],[1,0],[0,1],[-1,0]][i];const n=at(xx+a,y+b);return n==='p'||n==='plaza'||n==='bridge'||n==='dungeon'}).join('');ter(x,'path_'+(m||'x'),px,py)}
       else if(v==='w'||v==='fall'||v==='bridge'){waterTiles.push({x:px,y:py,v,m:waterMask(xx,y)})}
       else ter(x,base,px,py);
+      if(v==='tall'){const C=['#2f6e2e','#3f8a3a','#4fa046','#62b84f','#4fa046'];let sd=xx*131+y*71;const r2=()=>(sd=(sd*16807+7)%2147483647)/2147483647;
+        grassCells.push({x:px,y:py,bend:0,vel:0,ph:r2()*6,bl:[...Array(13)].map(()=>({x:px+Math.floor(r2()*16),y:py+6+Math.floor(r2()*10),h:5+Math.floor(r2()*5),c:C[Math.floor(r2()*C.length)]}))})}
     }
+    // 水面裁切範圍（倒影只畫在水上）
+    waterClip=new Path2D();waterTiles.forEach(w=>{if(w.v==='w')waterClip.rect(w.x,w.y,T,T)});
+    const wet=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);for(let dy=0;dy<=3;dy++)for(let dx=-1;dx<=1;dx++)if(at(tx+dx,ty+dy)==='w')return true;return false};
+    reflProps=props.filter(p=>!p.draw&&wet(p.x,p.y));
     // 環境遮蔽：懸崖腳下的陰影
     const ao=x.createLinearGradient(0,4*T,0,4*T+24);ao.addColorStop(0,'rgba(12,10,34,.5)');ao.addColorStop(1,'rgba(12,10,34,0)');x.fillStyle=ao;x.fillRect(0,4*T,MW*T,24);
   }
@@ -293,6 +301,11 @@ const HUB=(()=>{
     spray.forEach(e=>{e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=60*dt;e.life-=dt});spray=spray.filter(e=>e.life>0);
     flies.forEach(f=>{f.ph+=dt;f.x+=Math.cos(f.ph*0.7)*8*dt;f.y+=Math.sin(f.ph*1.1)*6*dt;f.life-=dt});flies=flies.filter(f=>f.life>0);
     glints.forEach(g=>{g.y+=10*dt;g.life-=dt});glints=glints.filter(g=>g.life>0);
+    // 高草：被角色撥開（彈簧回彈），走過時飄出草屑
+    for(const c of grassCells){const dx=c.x+8-P.x,dy=c.y+10-P.y;if(Math.abs(dx)>40||Math.abs(dy)>40){if(c.bend||c.vel){c.vel+=(-c.bend)*50*dt-c.vel*7*dt;c.bend+=c.vel*dt;if(Math.abs(c.bend)<0.01&&Math.abs(c.vel)<0.01)c.bend=c.vel=0}continue}
+      const d=Math.hypot(dx,dy*1.3),tg=d<15?(dx>=0?1:-1)*(1-d/15)*1.7:0;c.vel+=(tg-c.bend)*70*dt-c.vel*8*dt;c.bend+=c.vel*dt;
+      if(P.moving&&d<11&&Math.random()<0.12)leaves.push({x:c.x+4+Math.random()*8,y:c.y+6+Math.random()*6,vx:(dx>=0?1:-1)*rnd(8,22),vy:-rnd(10,24),life:rnd(0.4,0.8),c:pick(['#62b84f','#8fd06a','#4fa046'])})}
+    leaves.forEach(l=>{l.x+=l.vx*dt;l.y+=l.vy*dt;l.vy+=40*dt;l.vx*=0.95;l.life-=dt});leaves=leaves.filter(l=>l.life>0);
     cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*Math.min(1,dt*6);cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*Math.min(1,dt*6);
     // 環境音：瀑布／河流音量跟距離走；白天有鳥叫；營火劈啪
     const dW=Math.hypot(P.x-(WF.x0+1.5)*T,P.y-4*T);let dR=999;for(const w of waterTiles){const d=Math.hypot(P.x-w.x-8,P.y-w.y-8);if(d<dR)dR=d}
@@ -323,6 +336,20 @@ const HUB=(()=>{
     // 河面反光
     glints.forEach(g=>{ctx.fillStyle=`rgba(255,255,255,${g.life})`;ctx.fillRect(Math.round(g.x),Math.round(g.y),3,1)});
   }
+  // 倒影：逐行上下翻轉，並依高度加上水波左右擺動
+  function reflect(img,sx,sy,w,h,fx,fy,flip,t,a=0.32){ctx.save();ctx.globalAlpha=a;ctx.translate(Math.round(fx),0);if(flip)ctx.scale(-1,1);
+    for(let j=0;j<h;j++){const dx=Math.round(Math.sin(t*2.4+(fy+j)*0.38)*(0.6+j*0.04));ctx.drawImage(img,sx,sy+h-1-j,w,1,-w/2+dx,Math.round(fy)+j+1,w,1)}ctx.restore()}
+  const nearWater=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);for(let dy=0;dy<=3;dy++)for(let dx=-1;dx<=1;dx++)if(at(tx+dx,ty+dy)==='w')return true;return false};
+  function drawReflections(t,heroN){if(!waterClip)return;ctx.save();ctx.clip(waterClip);
+    // 瀑布倒映在水潭裡：往下延伸、往上流動的亮紋
+    const x0=WF.x0*T,x1=(WF.x1+1)*T,y0=(WF.y1+1)*T;const g=ctx.createLinearGradient(0,y0,0,y0+44);g.addColorStop(0,'rgba(210,238,255,.5)');g.addColorStop(1,'rgba(200,232,255,0)');ctx.fillStyle=g;ctx.fillRect(x0-2,y0,x1-x0+4,44);
+    for(let i=0;i<14;i++){const sx=x0+((i*7.3)%(x1-x0)),len=6+(i%4)*4,sy=y0+44-((t*60+i*29)%(44+len));ctx.fillStyle=`rgba(255,255,255,${0.4*(1-(sy-y0)/44)})`;ctx.fillRect(Math.round(sx+Math.sin(t*3+i)),Math.round(sy),1,len)}
+    for(const p of reflProps){const d=TERJ[p.n];if(d)reflect(TER,0,d[0]*16,16,16,p.x,p.y+1,false,t,0.26)}
+    for(const s of ST)if(s.npc&&nearWater(s.x,s.y)){const n=fr(s.npc+'_idle',t+s.x*0.01,5),f=ATLAS.f[n];if(f)reflect(IMG,f[0],f[1],f[2],f[3],s.x,s.y,(s.face||1)<0,t)}
+    if(nearWater(P.x,P.y)){const f=ATLAS.f[heroN];if(f)reflect(IMG,f[0],f[1],f[2],f[3],P.x,P.y,P.face<0,t,0.36)}
+    ctx.restore()}
+  function drawGrass(c,t){const w=Math.sin(t*1.6+c.x*0.045+c.ph)*0.25;
+    for(const b of c.bl){const k=c.bend+w;for(let i=0;i<b.h;i++){const f=i/b.h,ox=Math.round(k*f*f*b.h*0.9);ctx.fillStyle=i<2?'#24521f':i===b.h-1?'#9ad870':b.c;ctx.fillRect(b.x+ox,b.y-i,1,1)}}}
   function drawFacility(id,lv,t){
     const p=FAC[id];
     if(!lv){ctx.fillStyle='rgba(90,60,30,.35)';ctx.fillRect(p.x-12,p.y-6,24,10);ter(ctx,'sign',p.x-8,p.y-18);return}
@@ -339,6 +366,7 @@ const HUB=(()=>{
     ctx.fillStyle='#1d3a1a';ctx.fillRect(0,0,W,H);
     ctx.save();ctx.translate(-cx,-cy);
     ctx.drawImage(ground,0,0);drawWater(t);
+    drawReflections(t,fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6));
     // 地牢入口：懸崖上的洞窟與火把
     spr(ctx,'doors_leaf_closed',6*T,2*T);
     // 新手腳印
@@ -377,7 +405,9 @@ const HUB=(()=>{
     // 洞口火把
     [5,9].forEach(tx=>list.push({y:4*T,d:()=>{const x=tx*T+8,y=3*T+12;ctx.fillStyle='#3a2414';ctx.fillRect(x-1,y-8,2,10);ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const fh=4+Math.sin(t*12+i*2+tx)*2;ctx.fillStyle=i%2?'rgba(255,140,40,.9)':'rgba(255,220,100,.85)';ctx.fillRect(x-2+i,y-8-fh,1,fh)}ctx.restore()}}));
     list.push({y:P.y,d:()=>{shadow(P.x,P.y);const hero=state?state.char.hero:'knight_m',n=fr(hero+(P.moving?'_run':'_idle'),t,P.moving?10:6),[w,h]=sz(n);spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0)}});
+    for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
     list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
+    leaves.forEach(l=>{ctx.fillStyle=l.c;ctx.globalAlpha=Math.min(1,l.life*2);ctx.fillRect(Math.round(l.x),Math.round(l.y),1,1)});ctx.globalAlpha=1;
     // 水花、火星
     ctx.save();ctx.globalCompositeOperation='lighter';
     spray.forEach(e=>{ctx.fillStyle=`rgba(220,240,255,${Math.min(0.8,e.life)})`;ctx.fillRect(Math.round(e.x),Math.round(e.y),1,1)});

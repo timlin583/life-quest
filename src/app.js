@@ -43,13 +43,23 @@ let _silI=null,_silT=null;
 function _sil(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);return c}
 function silOf(ter){if(ter){if(!_silT&&TER.complete&&TER.width)_silT=_sil(TER);return _silT}if(!_silI&&IMG.complete&&IMG.width)_silI=_sil(IMG);return _silI}
 function makeLight(){
-  const lm=document.createElement('canvas'),lx=lm.getContext('2d'),sh=document.createElement('canvas'),sx=sh.getContext('2d');
+  const lm=document.createElement('canvas'),lx=lm.getContext('2d'),sh=document.createElement('canvas'),sx=sh.getContext('2d'),tc=document.createElement('canvas'),tcx=tc.getContext('2d');
   let W=1,H=1,glow=[];
   return{
     resize(w,h){W=w;H=h;lm.width=sh.width=w;lm.height=sh.height=h},
     begin(rgb){glow=[];lx.setTransform(1,0,0,1,0,0);lx.globalCompositeOperation='source-over';lx.globalAlpha=1;lx.fillStyle=`rgb(${rgb.map(Math.round)})`;lx.fillRect(0,0,W,H);lx.globalCompositeOperation='lighter'},
     add(x,y,r,rgb,a=1,bloom=0.12){r=Math.max(6,Math.round(r/4)*4);if(x+r<0||y+r<0||x-r>W||y-r>H||a<=0.01)return;const t=lightTex(rgb,r);
       lx.globalAlpha=Math.min(1,a);lx.drawImage(t,Math.round(x)-r,Math.round(y)-r);if(bloom>0)glow.push([t,Math.round(x)-r,Math.round(y)-r,Math.min(1,a*bloom)])},
+    // 會被遮擋的光：在暫存畫布上畫光圈，再把每個遮擋物「往光源反方向投出去」的區域挖掉
+    addOcc(x,y,r,rgb,a=1,bloom=0.12,occ=[]){r=Math.max(6,Math.round(r/4)*4);if(x+r<0||y+r<0||x-r>W||y-r>H||a<=0.01)return;const t=lightTex(rgb,r),D=r*2;
+      if(tc.width<D||tc.height<D){tc.width=tc.height=Math.max(D,tc.width,tc.height)}const ox=Math.round(x)-r,oy=Math.round(y)-r,lx0=x-ox,ly0=y-oy,FAR=D*3;
+      tcx.setTransform(1,0,0,1,0,0);tcx.globalCompositeOperation='copy';tcx.globalAlpha=1;tcx.drawImage(t,0,0);tcx.globalCompositeOperation='destination-out';tcx.fillStyle='#000';tcx.strokeStyle='#000';tcx.lineWidth=1;
+      for(const o of occ){const x0=o[0]-ox,y0=o[1]-oy,x1=o[2]-ox,y1=o[3]-oy;if(x1<0||y1<0||x0>D||y0>D)continue;if(lx0>=x0&&lx0<=x1&&ly0>=y0&&ly0<=y1)continue;
+        const c=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];tcx.beginPath();
+        for(let i=0;i<4;i++){const p=c[i],q=c[(i+1)%4],pl=Math.hypot(p[0]-lx0,p[1]-ly0)||1,ql=Math.hypot(q[0]-lx0,q[1]-ly0)||1;
+          tcx.moveTo(p[0],p[1]);tcx.lineTo(q[0],q[1]);tcx.lineTo(q[0]+(q[0]-lx0)/ql*FAR,q[1]+(q[1]-ly0)/ql*FAR);tcx.lineTo(p[0]+(p[0]-lx0)/pl*FAR,p[1]+(p[1]-ly0)/pl*FAR);tcx.closePath()}
+        tcx.fill();tcx.stroke()}
+      lx.globalAlpha=Math.min(1,a);lx.drawImage(tc,0,0,D,D,ox,oy,D,D);if(bloom>0)glow.push([t,ox,oy,Math.min(1,a*bloom)])},
     apply(ctx){ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
       ctx.globalCompositeOperation='lighter';for(const[t,x,y,a]of glow){ctx.globalAlpha=a;ctx.drawImage(t,x,y)}ctx.restore()},
     shadowsBegin(){sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.globalAlpha=1;sx.clearRect(0,0,W,H);sx.imageSmoothingEnabled=false},
