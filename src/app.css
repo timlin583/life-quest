@@ -175,7 +175,7 @@ html,body{height:100%;overflow:hidden}
 body::before,body::after{display:none}
 body{background:#05040a}
 #hubWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05040a}
-#hub{width:min(100vw,calc(100vh*16/9));height:auto;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none;cursor:pointer}
+#hub{width:100vw;height:100vh;display:block;image-rendering:pixelated;touch-action:none;cursor:pointer}
 #hubTop{position:fixed;top:10px;right:12px;display:flex;gap:8px;z-index:5}
 .hbtn{font-size:18px;width:40px;height:40px;background:rgba(36,30,44,.85);color:var(--text);border:none;box-shadow:0 0 0 3px var(--edge);cursor:pointer}
 #startHint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--muted);background:rgba(10,8,13,.7);padding:6px 12px;pointer-events:none;animation:blink 1.4s steps(2) infinite}
@@ -197,7 +197,9 @@ body{background:#05040a}
 .slider input{flex:1;max-width:260px;accent-color:var(--gold)}
 .row .chk{margin:6px 0}
 .fight-bg{background:#000}
-.fight canvas{width:min(100vw,calc(100vh*16/9));box-shadow:none}
+.fight canvas{width:100vw;height:100vh;display:block;box-shadow:none}
+.fight-bg{padding:0}
+.fight{max-width:none}
 .fight{gap:0}
 
 .fight-quit{position:fixed;top:8px;right:8px;z-index:95;opacity:.55}
@@ -220,3 +222,5 @@ body{background:#05040a}
 .pause .panel{max-width:520px;text-align:center}
 .pause p{line-height:1.9;font-size:14px}
 .fight canvas{cursor:none}
+.fight{position:relative}
+.rotate-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,8,13,.75);padding:4px 10px;border-radius:6px;pointer-events:none}

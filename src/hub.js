@@ -4,8 +4,9 @@
  * 光線跟著現實時間：白天明亮、黃昏偏橘、夜晚只剩營火與火把，河邊有螢火蟲。
  */
 const HUB=(()=>{
-  const W=480,H=270,T=16,MW=40,MH=26,TAU=Math.PI*2;
-  const cv=$('hub'),ctx=cv.getContext('2d');const view=crisp(cv,W,H);
+  const T=16,MW=40,MH=26,TAU=Math.PI*2;let W=480,H=270;
+  const LT=makeLight();
+  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h)}});
   const tx_=x=>x*T+8,ty_=y=>y*T+12;
   const ST=[
     {id:'settings',name:'篝火',x:tx_(16),y:ty_(13),npc:null,lines:['溫暖的火光…在這裡休息、調整設定。']},
@@ -82,6 +83,8 @@ const HUB=(()=>{
       else if(v==='w'||v==='fall'||v==='bridge'){waterTiles.push({x:px,y:py,v,m:waterMask(xx,y)})}
       else ter(x,base,px,py);
     }
+    // 環境遮蔽：懸崖腳下的陰影
+    const ao=x.createLinearGradient(0,4*T,0,4*T+24);ao.addColorStop(0,'rgba(12,10,34,.5)');ao.addColorStop(1,'rgba(12,10,34,0)');x.fillStyle=ao;x.fillRect(0,4*T,MW*T,24);
   }
   function waterMask(xx,y){const w=v=>v==='w'||v==='fall'||v==='bridge';return['n','e','s','w'].filter((d,i)=>{const[a,b]=[[0,-1],[1,0],[0,1],[-1,0]][i];const n=at(xx+a,y+b);return w(n)||n==='X'||n==='top'&&y<=4}).join('')}
 
@@ -119,10 +122,15 @@ const HUB=(()=>{
 
   /* ---------- 時間（現實時鐘） ---------- */
   function daylight(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;
-    if(h>=7&&h<17)return{night:0,tint:null,name:'白天'};
-    if(h>=17&&h<19){const k=(h-17)/2;return{night:k*0.7,tint:`rgba(255,120,40,${0.12*(1-k)})`,name:'黃昏'}}
-    if(h>=5&&h<7){const k=1-(h-5)/2;return{night:k*0.7,tint:`rgba(255,170,120,${0.1*(1-k)})`,name:'清晨'}}
-    return{night:0.72,tint:null,name:'夜晚'}}
+    const DAY=[255,250,242],DUSK=[255,166,116],DAWN=[238,194,206],NIGHT=[56,64,122],mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+    let amb,name,night;
+    if(h>=7&&h<17){amb=DAY;name='白天';night=0}
+    else if(h>=17&&h<19){const k=(h-17)/2;amb=k<0.5?mix(DAY,DUSK,k*2):mix(DUSK,NIGHT,(k-0.5)*2);name='黃昏';night=k*0.72}
+    else if(h>=5&&h<7){const k=(h-5)/2;amb=k<0.5?mix(NIGHT,DAWN,k*2):mix(DAWN,DAY,(k-0.5)*2);name='清晨';night=(1-k)*0.72}
+    else{amb=NIGHT;name='夜晚';night=0.72}
+    // 太陽：早上影子朝西、傍晚朝東，越接近日出日落影子越長越淡
+    let sun=null;if(h>=6&&h<18.5){const k=(h-12.25)/6.25;sun={vx:k*1.3,vy:0.42+Math.abs(k)*0.6,a:0.5*(1-Math.abs(k)*0.35)}}
+    return{amb,name,night,sun,warm:(h>=15.5&&h<19)||(h>=5&&h<8.5)}}
 
   /* ---------- 更新 ---------- */
   function update(dt){
@@ -202,6 +210,18 @@ const HUB=(()=>{
     if(state&&!state.flags.board){const a={x:tx_(16),y:ty_(13)},b={x:tx_(12)+4,y:ty_(8)+6};ctx.save();
       for(let i=1;i<9;i++){const k=i/9,px=a.x+(b.x-a.x)*k+(i%2?3:-3),py=a.y+(b.y-a.y)*k,al=0.35+0.55*Math.max(0,Math.sin(t*4-i*0.7));ctx.fillStyle=`rgba(255,230,120,${al})`;ctx.fillRect(px-2,py-3,4,6);ctx.fillRect(px-1,py+4,2,2)}ctx.restore()}
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
+    // 投影：白天跟著太陽，夜晚由篝火往外投
+    const SX=x=>x-cx,SY=y=>y-cy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
+    const casters=[];props.forEach(p=>casters.push([p.n,true,p.x,p.y+1,false,0]));
+    ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
+    casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
+    [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
+    LT.shadowsBegin();let shA=0;
+    const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80;
+    if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
+    else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
+      for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore();
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -229,17 +249,32 @@ const HUB=(()=>{
     const mist=ctx.createRadialGradient((WF.x0+1.5)*T,4.3*T,2,(WF.x0+1.5)*T,4.3*T,40);mist.addColorStop(0,'rgba(255,255,255,.28)');mist.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=mist;ctx.fillRect((WF.x0-2)*T,2*T,7*T,5*T);
     if(P.tx!=null){ctx.strokeStyle='rgba(255,230,120,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(P.tx,P.ty,5,2.5,0,0,TAU);ctx.stroke()}
     ctx.restore();
-    // 時段光影
-    if(DL.tint){ctx.fillStyle=DL.tint;ctx.fillRect(0,0,W,H)}
-    if(DL.night>0.02){
-      dx.setTransform(1,0,0,1,0,0);dx.globalCompositeOperation='source-over';dx.clearRect(0,0,W,H);dx.fillStyle=`rgba(10,14,40,${DL.night})`;dx.fillRect(0,0,W,H);dx.globalCompositeOperation='destination-out';
-      const light=(x,y,r,a)=>{const g=dx.createRadialGradient(x-cx,y-cy,0,x-cx,y-cy,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');dx.fillStyle=g;dx.fillRect(x-cx-r,y-cy-r,r*2,r*2)};
-      light(tx_(16),ty_(13),120+Math.sin(t*7)*5,1);light(P.x,P.y-10,60,0.6);[5,9].forEach(x=>light(x*T+8,3*T,46,0.9));light(tx_(21),ty_(6)-50,40,0.7);light(tx_(22),ty_(19)-50,30,0.6);
-      flies.forEach(f=>light(f.x,f.y,10,0.8));
-      ctx.imageSmoothingEnabled=true;ctx.drawImage(dark,0,0,W,H);ctx.imageSmoothingEnabled=false;
-      ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore();
-    }
-    ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(tx_(16)-cx,ty_(13)-cy,0,tx_(16)-cx,ty_(13)-cy,70);g.addColorStop(0,`rgba(255,130,40,${0.12+0.2*DL.night})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(tx_(16)-cx-70,ty_(13)-cy-70,140,140);ctx.restore();
+    // 雲影（白天緩緩飄過地面）
+    if(DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
+      ctx.save();ctx.translate(x,y);ctx.scale(1.6,0.8);const g=ctx.createRadialGradient(0,0,0,0,0,70);g.addColorStop(0,'rgba(20,28,64,.15)');g.addColorStop(1,'rgba(20,28,64,0)');ctx.fillStyle=g;ctx.fillRect(-70,-70,140,140);ctx.restore()}}
+    // 光照圖：環境色 × 各光源
+    const fl=Math.sin(t*7)*0.06+Math.sin(t*13.3)*0.04;
+    LT.begin(DL.amb);
+    LT.add(SX(tx_(16)),SY(ty_(13)-8),112,[255,166,86],0.88+fl,0.13);
+    [5,9].forEach(x=>LT.add(SX(x*T+8),SY(3*T+4),52,[255,148,68],0.8+fl,0.16));
+    LT.add(SX(tx_(21)-4),SY(ty_(6)-60),48,[110,190,255],0.7+0.1*Math.sin(t*3),0.2);
+    LT.add(SX(tx_(22)),SY(ty_(19)-52),36,[255,214,120],0.6,0.16);
+    LT.add(SX((WF.x0+1.5)*T),SY(4.5*T),64,[120,170,255],0.25*DL.night/0.72,0);
+    LT.add(SX(P.x),SY(P.y-10),44,[190,200,255],0.25*DL.night/0.72,0);
+    if(state&&state.camp&&state.camp.forge)LT.add(SX(FAC.forge.x),SY(FAC.forge.y-8),40,[255,110,60],0.7+fl,0.14);
+    flies.forEach(f=>LT.add(SX(f.x),SY(f.y),12,[190,255,120],0.55*Math.min(1,f.life),0.5));
+    LT.apply(ctx);
+    // 夜晚：螢火蟲本體
+    if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
+    // 白天：斜射的光束與飄浮的花粉
+    if(DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
+      for(let i=0;i<5;i++){const x0=((i*173+t*3)%(W+300))-150,w=12+(i%3)*10,a=(DL.warm?0.075:0.045)*(0.65+0.35*Math.sin(t*0.5+i*2));
+        const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;
+        ctx.beginPath();ctx.moveTo(x0,0);ctx.lineTo(x0+w,0);ctx.lineTo(x0+w+dir*H*0.55,H);ctx.lineTo(x0+dir*H*0.55,H);ctx.closePath();ctx.fill()}
+      for(let i=0;i<26;i++){const x=((i*97+t*(4+i%5)-cx*0.4)%W+W)%W,y=((i*53+t*(2+i%3)+Math.sin(t*0.9+i)*8-cy*0.4)%H+H)%H;ctx.fillStyle=`rgba(255,240,180,${0.25+0.25*Math.sin(t*2+i)})`;ctx.fillRect(Math.round(x),Math.round(y),1,1)}
+      ctx.restore()}
+    // 暗角
+    {const g=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,Math.hypot(W,H)*0.6);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${0.32+0.2*DL.night})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
     drawHUD(t,DL);
     // 互動提示（最上層）
     ctx.save();ctx.translate(-cx,-cy);
@@ -248,7 +283,6 @@ const HUB=(()=>{
     else ST.forEach(s=>{if(Math.hypot(P.x-s.x,P.y-s.y)<130){ctx.font='11px Cubic11';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(s.name,s.x+1,s.y+13);ctx.fillStyle='rgba(255,250,235,.9)';ctx.fillText(s.name,s.x,s.y+12)}});
     ctx.restore();
   }
-  const dark=document.createElement('canvas');dark.width=W;dark.height=H;const dx=dark.getContext('2d');
   function drawHUD(t,DL){
     if(!state)return;const c=state.char,y0=H-44;
     ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0,140,38);ctx.strokeStyle='#4a3f58';ctx.lineWidth=1;ctx.strokeRect(6.5,y0+.5,139,37);

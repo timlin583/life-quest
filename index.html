@@ -184,7 +184,7 @@ html,body{height:100%;overflow:hidden}
 body::before,body::after{display:none}
 body{background:#05040a}
 #hubWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05040a}
-#hub{width:min(100vw,calc(100vh*16/9));height:auto;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none;cursor:pointer}
+#hub{width:100vw;height:100vh;display:block;image-rendering:pixelated;touch-action:none;cursor:pointer}
 #hubTop{position:fixed;top:10px;right:12px;display:flex;gap:8px;z-index:5}
 .hbtn{font-size:18px;width:40px;height:40px;background:rgba(36,30,44,.85);color:var(--text);border:none;box-shadow:0 0 0 3px var(--edge);cursor:pointer}
 #startHint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--muted);background:rgba(10,8,13,.7);padding:6px 12px;pointer-events:none;animation:blink 1.4s steps(2) infinite}
@@ -206,7 +206,9 @@ body{background:#05040a}
 .slider input{flex:1;max-width:260px;accent-color:var(--gold)}
 .row .chk{margin:6px 0}
 .fight-bg{background:#000}
-.fight canvas{width:min(100vw,calc(100vh*16/9));box-shadow:none}
+.fight canvas{width:100vw;height:100vh;display:block;box-shadow:none}
+.fight-bg{padding:0}
+.fight{max-width:none}
 .fight{gap:0}
 
 .fight-quit{position:fixed;top:8px;right:8px;z-index:95;opacity:.55}
@@ -229,6 +231,8 @@ body{background:#05040a}
 .pause .panel{max-width:520px;text-align:center}
 .pause p{line-height:1.9;font-size:14px}
 .fight canvas{cursor:none}
+.fight{position:relative}
+.rotate-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,8,13,.75);padding:4px 10px;border-radius:6px;pointer-events:none}
 
 </style>
 </head>
@@ -444,8 +448,48 @@ const TER=new Image();const terReady=new Promise(r=>{TER.onload=()=>r(true);TER.
 const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"grass_flowers":[4,1],"grass_tall":[5,1],"dirt":[6,1],"path_fill":[7,1],"sand":[8,1],"snow":[9,1],"water":[10,4],"lava":[11,4],"flagstone":[12,1],"flagstone_b":[13,1],"cobble":[14,1],"plank_h":[15,1],"plank_v":[16,1],"wall_brick":[17,1],"wall_top":[18,1],"path_x":[19,1],"path_n":[20,1],"path_e":[21,1],"path_ne":[22,1],"path_s":[23,1],"path_ns":[24,1],"path_es":[25,1],"path_nes":[26,1],"path_w":[27,1],"path_nw":[28,1],"path_ew":[29,1],"path_new":[30,1],"path_sw":[31,1],"path_nsw":[32,1],"path_esw":[33,1],"path_nesw":[34,1],"shore_x":[35,2],"shore_n":[36,2],"shore_e":[37,2],"shore_ne":[38,2],"shore_s":[39,2],"shore_ns":[40,2],"shore_es":[41,2],"shore_nes":[42,2],"shore_w":[43,2],"shore_nw":[44,2],"shore_ew":[45,2],"shore_new":[46,2],"shore_sw":[47,2],"shore_nsw":[48,2],"shore_esw":[49,2],"shore_nesw":[50,2],"road_x":[51,1],"road_n":[52,1],"road_e":[53,1],"road_ne":[54,1],"road_s":[55,1],"road_ns":[56,1],"road_es":[57,1],"road_nes":[58,1],"road_w":[59,1],"road_nw":[60,1],"road_ew":[61,1],"road_new":[62,1],"road_sw":[63,1],"road_nsw":[64,1],"road_esw":[65,1],"road_nesw":[66,1],"tree":[67,1],"tree_autumn":[68,1],"pine":[69,1],"bush":[70,1],"rock":[71,1],"boulder":[72,1],"stump":[73,1],"fence_h":[74,1],"fence_v":[75,1],"sign":[76,1],"crate":[77,1],"barrel":[78,1],"mushroom":[79,1],"flower_bed":[80,1],"bones":[81,1],"slot":[82,1],"slot_hover":[83,1],"portal":[84,4],"keep":[85,1],"spawn_cave":[86,1]}
 ;
 function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
-/* 高解析度、整數倍放大的像素畫布：解決畫面糊的問題 */
-function crisp(cv,LW,LH){const o={S:1};const fit=()=>{const r=cv.getBoundingClientRect(),cssW=r.width||Math.min(innerWidth,innerHeight*16/9);const S=Math.max(1,Math.ceil(cssW*(devicePixelRatio||1)/LW));if(cv.width!==LW*S){cv.width=LW*S;cv.height=LH*S}o.S=S};fit();addEventListener('resize',fit);o.fit=fit;return o}
+/* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
+function pixelView(cv,o){const v={W:0,H:0,S:1};
+  const fit=()=>{const vw=innerWidth||960,vh=innerHeight||540,ar=vw/vh;let H=o.h,W=Math.round(H*ar);
+    if(W<o.minW){W=o.minW;H=Math.round(W/ar)}if(W>o.maxW){W=o.maxW;H=Math.round(W/ar)}if(H>o.maxH){H=o.maxH;W=Math.round(H*ar)}
+    const S=Math.min(8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
+    if(cv.width!==W*S||cv.height!==H*S){cv.width=W*S;cv.height=H*S}v.W=W;v.H=H;v.S=S;o.onResize&&o.onResize(W,H)};
+  fit();addEventListener('resize',fit);v.fit=fit;v.dispose=()=>removeEventListener('resize',fit);return v}
+const hex2rgb=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]};
+/* ================= 光影系統 =================
+ * 光照圖：先鋪環境色，再疊加各光源（有序抖動＋色階的像素光圈），最後用 multiply 蓋在畫面上；
+ * 光源本身另外用 lighter 疊一層泛光（bloom）。
+ * 投影：把精靈的黑色剪影依光源方向斜切壓扁，畫在影子層，再整層上色、半透明合成。 */
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const _ltex={};
+function lightTex(rgb,r){const k=rgb.join()+'|'+r;if(_ltex[k])return _ltex[k];
+  const D=r*2,c=document.createElement('canvas');c.width=c.height=D;const x=c.getContext('2d'),id=x.createImageData(D,D),BANDS=6;
+  for(let j=0;j<D;j++)for(let i=0;i<D;i++){const d=Math.hypot(i+0.5-r,j+0.5-r)/r;if(d>=1)continue;
+    let v=Math.pow(1-d,1.5);v=Math.min(1,Math.floor(v*BANDS+BAYER[(j&3)*4+(i&3)]/16)/BANDS);
+    const q=(j*D+i)*4;id.data[q]=rgb[0];id.data[q+1]=rgb[1];id.data[q+2]=rgb[2];id.data[q+3]=Math.round(v*255)}
+  x.putImageData(id,0,0);return _ltex[k]=c}
+let _silI=null,_silT=null;
+function _sil(img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);return c}
+function silOf(ter){if(ter){if(!_silT&&TER.complete&&TER.width)_silT=_sil(TER);return _silT}if(!_silI&&IMG.complete&&IMG.width)_silI=_sil(IMG);return _silI}
+function makeLight(){
+  const lm=document.createElement('canvas'),lx=lm.getContext('2d'),sh=document.createElement('canvas'),sx=sh.getContext('2d');
+  let W=1,H=1,glow=[];
+  return{
+    resize(w,h){W=w;H=h;lm.width=sh.width=w;lm.height=sh.height=h},
+    begin(rgb){glow=[];lx.setTransform(1,0,0,1,0,0);lx.globalCompositeOperation='source-over';lx.globalAlpha=1;lx.fillStyle=`rgb(${rgb.map(Math.round)})`;lx.fillRect(0,0,W,H);lx.globalCompositeOperation='lighter'},
+    add(x,y,r,rgb,a=1,bloom=0.12){r=Math.max(6,Math.round(r/4)*4);if(x+r<0||y+r<0||x-r>W||y-r>H||a<=0.01)return;const t=lightTex(rgb,r);
+      lx.globalAlpha=Math.min(1,a);lx.drawImage(t,Math.round(x)-r,Math.round(y)-r);if(bloom>0)glow.push([t,Math.round(x)-r,Math.round(y)-r,Math.min(1,a*bloom)])},
+    apply(ctx){ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
+      ctx.globalCompositeOperation='lighter';for(const[t,x,y,a]of glow){ctx.globalAlpha=a;ctx.drawImage(t,x,y)}ctx.restore()},
+    shadowsBegin(){sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.globalAlpha=1;sx.clearRect(0,0,W,H);sx.imageSmoothingEnabled=false},
+    // n：精靈名；ter：是否為地形圖集；(fx,fy)：腳底的螢幕座標；(vx,vy)：每 1px 高度投影往哪裡延伸
+    cast(n,ter,fx,fy,flip,sc,vx,vy,a){const img=silOf(ter);if(!img||a<=0.01)return;let s0,s1,w,h;
+      if(ter){const d=TERJ[n];if(!d)return;s0=0;s1=d[0]*16;w=h=16}else{const f=ATLAS.f[n];if(!f)return;[s0,s1,w,h]=f}
+      if(Math.abs(vy)<0.12)vy=vy<0?-0.12:0.12;
+      sx.setTransform(1,0,-vx,-vy,Math.round(fx),Math.round(fy));if(flip)sx.scale(-1,1);sx.globalAlpha=Math.min(1,a);sx.drawImage(img,s0,s1,w,h,-w*sc/2,-h*sc,w*sc,h*sc)},
+    shadowsEnd(ctx,rgb,alpha){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
+      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
+  }}
 const fr=(a,t,fps=8)=>{const l=ATLAS.a[a];return l?l[Math.floor(t*fps)%l.length]:null};
 const sz=n=>{const f=ATLAS.f[n];return f?[f[2],f[3]]:[16,16]};
 const sprHTML=(n,s=2,style='')=>`<canvas class="spr" data-spr="${n}" data-sc="${s}" style="${style}"></canvas>`;
@@ -1105,7 +1149,7 @@ function startDungeon(lid){
   if(state.tickets<1)return toast('🎫 挑戰券不足，完成任務或專注修練來獲得！');
   state.tickets--;state.stats.runs=(state.stats.runs||0)+1;save();render();
   const SET=state.settings,ASSIST=SET.assist,SHAKE=SET.shake/100;
-  const S=combatStats(state.char),hero=state.char.hero,TAU=Math.PI*2,W=400,H=225,T=16;
+  const S=combatStats(state.char),hero=state.char.hero,TAU=Math.PI*2,T=16;let W=400,H=225;
   const weapons=state.char.weapons.slice();
   const hpMul=1+(L.diff-1)*0.35,wMul=ASSIST?1.3:1;
   const BK=L.boss.sprite,BM=MOVES[BK];
@@ -1117,9 +1161,11 @@ function startDungeon(lid){
     <button class="btn sm ghost fight-quit" data-q>⏸ 暫停</button><div class="pause hidden"><div class="panel"><h2>暫停</h2><p class="muted">左鍵 攻擊・Shift＋左鍵／F 蓄力重擊・右鍵 格擋（出手瞬間按＝彈反）<br>空白鍵 翻滾・Q 戰技・E 元素瓶・滾輪／1-4 換武器・Tab 鎖定・M 地圖</p><button class="btn" data-resume>繼續戰鬥</button><button class="btn red" data-leave>撤退回營地</button></div></div>
     <div class="touchpad soul"><button data-t="drink">喝藥</button><button data-t="art">戰技</button><button data-t="heavy">重擊</button><button data-t="block">格擋</button><button data-t="roll">翻滾</button><button class="atk" data-t="light">攻擊</button></div>`;
   document.body.appendChild(bg);
-  const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');const view=crisp(cv,W,H);
-  const dark=document.createElement('canvas');dark.width=W;dark.height=H;const dx=dark.getContext('2d');
-  const vig=document.createElement('canvas');vig.width=W;vig.height=H;{const v=vig.getContext('2d'),g=v.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,W*0.62);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.65)');v.fillStyle=g;v.fillRect(0,0,W,H)}
+  const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
+  const LT=makeLight(),vig=document.createElement('canvas');
+  const view=pixelView(cv,{h:225,minW:300,maxW:560,maxH:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
+  // 每關的環境光色：未清場較暗，清場後稍亮
+  const AMB={d1:[[88,80,128],[128,120,160]],d2:[[66,98,80],[104,134,112]],d3:[[110,58,58],[150,94,90]]}[L.id]||[[88,80,128],[128,120,160]];
 
   /* ---------- 地圖 ---------- */
   const G=genDungeon(L),{rooms}=G,pre=prerenderMap(G,L),locked=new Set();
@@ -1641,6 +1687,20 @@ function startDungeon(lid){
     // 殘影
     ghosts.forEach(g=>{const[w,h]=sz(g.n);ctx.save();ctx.globalAlpha=g.life/(g.blue||g.gold?0.4:0.2)*0.5;if(g.blue||g.gold){ctx.globalCompositeOperation='lighter'}
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
+    // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
+    ctx.restore();ctx.save();
+    {const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
+      const ents=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&!boss.dead&&boss.active)ents.push(boss);
+      const entN=e=>{const isB=e.isBoss,moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');return fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9)};
+      const shade=(n,x,y,flip,sc,ox,oy,R,a0)=>{const dx=x-ox,dy=y-oy,d=Math.hypot(dx,dy);if(d<4||d>R)return;const len=0.3+d/R*1.1,[sx_,sy_]=scr(x,y);LT.cast(n,false,sx_,sy_,flip,sc*z,dx/d*len,dy/d*len*0.75,a0*(1-d/R))};
+      const torchNear=(x,y)=>{let b=null,bd=110;for(const t of pre.torches){const d=Math.hypot(t.x+8-x,t.y+8-y);if(d<bd){bd=d;b=t}}return b};
+      for(const e of ents){if(e.air)continue;const n=entN(e),sc=e.isBoss?1.45:1;shade(n,e.x,e.y+1,e.face<0,sc,P.x,P.y-4,170,1);const tc=torchNear(e.x,e.y);if(tc)shade(n,e.x,e.y+1,e.face<0,sc,tc.x+8,tc.y+8,110,0.7)}
+      const pa=P.act,pn=fr(hero+(P.moving?'_run':'_idle'),P.t,P.moving?11:6)||fr(hero+'_idle',P.t,6),tc=torchNear(P.x,P.y);if(tc&&!(pa&&pa.k==='roll'))shade(pn,P.x,P.y+1,P.face<0,1,tc.x+8,tc.y+8,110,0.8);
+      LT.shadowsEnd(ctx,[10,6,22],0.5)}
+    ctx.restore();ctx.save();
+    if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
+    if(cam.z>1.001){ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-W/2,-H/2)}
+    ctx.translate(-cx,-cy);
     // 角色
     const list=[...enemies.filter(e=>!e.dead)];if(boss&&!boss.dead)list.push(boss);list.push({isP:true,y:P.y});
     list.sort((a,b)=>a.y-b.y).forEach(e=>e.isP?drawPlayer():drawEnt(e));
@@ -1668,19 +1728,22 @@ function startDungeon(lid){
     texts.forEach(t=>{ctx.globalAlpha=Math.min(1,t.life*2.5);ctx.font=`${t.big?'22px':'11px'} Cubic11`;const yy=Math.round(t.y);ctx.fillStyle='#0a080d';ctx.fillText(t.t,Math.round(t.x)+1,yy+1);ctx.fillStyle=t.c;ctx.fillText(t.t,Math.round(t.x),yy)});ctx.globalAlpha=1;
     ctx.restore();
 
-    // 光影
-    if(L.tint){ctx.fillStyle=L.tint;ctx.fillRect(0,0,W,H)}
-    const R=run.room,lit=R&&R.cleared;
-    dx.globalCompositeOperation='source-over';dx.clearRect(0,0,W,H);dx.fillStyle=`rgba(6,4,14,${lit?0.3:0.55})`;dx.fillRect(0,0,W,H);
-    dx.globalCompositeOperation='destination-out';
-    const light=(x,y,r,a=1)=>{const g=dx.createRadialGradient(x-cx,y-cy,0,x-cx,y-cy,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');dx.fillStyle=g;dx.fillRect(x-cx-r,y-cy-r,r*2,r*2)};
-    light(P.x,P.y-10,135,0.97);pre.fountains.forEach(f=>light(f.x+8,f.y+16,70,0.8));pre.torches.forEach(t=>light(t.x+8,t.y+8,58,0.75));orbs.forEach(o=>light(o.x,o.y,18,0.6));
-    if(portal)light(portal.x,portal.y,90,1);if(boss&&boss.active)light(boss.x,boss.y-20,80,0.7);bombs.forEach(b=>light(b.x,b.y,b.r,0.5));
-    if(run.phase!=='dead'){ctx.imageSmoothingEnabled=true;ctx.drawImage(dark,0,0,W,H);ctx.imageSmoothingEnabled=false}
-    ctx.save();ctx.globalCompositeOperation='lighter';
-    pre.torches.forEach(t=>{const g=ctx.createRadialGradient(t.x+8-cx,t.y+8-cy,0,t.x+8-cx,t.y+8-cy,40);g.addColorStop(0,`rgba(255,130,40,${0.16+0.03*Math.sin(run.time*9+t.x)})`);g.addColorStop(1,'rgba(255,130,40,0)');ctx.fillStyle=g;ctx.fillRect(t.x-32-cx,t.y-32-cy,80,80)});
-    pre.fountains.forEach(f=>{const g=ctx.createRadialGradient(f.x+8-cx,f.y+20-cy,0,f.x+8-cx,f.y+20-cy,50);const col=f.c==='red'?'255,90,40':'80,150,255';g.addColorStop(0,`rgba(${col},.22)`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;ctx.fillRect(f.x-50-cx,f.y-30-cy,116,100)});
-    ctx.restore();
+    // 光影：環境色 × 光源（玩家提燈、火把、噴泉、法術、傳送門），再加泛光
+    const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];
+    const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
+    if(run.phase!=='dead'){
+      LT.begin(AMB[lit?1:0]);
+      add(P.x,P.y-10,124,[255,234,204],0.95,0);
+      pre.torches.forEach(t=>add(t.x+8,t.y+6,68,[255,146,62],0.82+0.12*Math.sin(run.time*9+t.x)+0.06*Math.sin(run.time*23+t.y),0.16));
+      pre.fountains.forEach(f=>add(f.x+8,f.y+18,72,f.c==='red'?[255,96,56]:[90,158,255],0.75,0.14));
+      orbs.forEach(o=>add(o.x,o.y,26,hex2rgb(o.c),0.85,0.35));
+      if(portal)add(portal.x,portal.y,92,[170,128,255],0.9+0.1*Math.sin(portal.t*5),0.2);
+      if(boss&&boss.active&&!boss.dead)add(boss.x,boss.y-18,76,L.id==='d3'?[255,104,64]:L.id==='d2'?[130,220,120]:[200,170,255],0.45,0.08);
+      bombs.forEach(b=>add(b.x,b.y,b.r+8,[255,70,48],0.35+0.2*Math.sin(run.time*12),0.15));
+      glints.forEach(g=>add(g.x,g.y,56,[255,240,200],g.life/g.max,0.3));
+      slashes.forEach(sl=>{if(sl.fire)add(sl.x,sl.y,48,[255,120,50],sl.life/sl.max,0.25)});
+      LT.apply(ctx);
+    }
     ctx.fillStyle='rgba(255,240,200,.25)';motes.forEach(m=>{m.p+=0.016;const x=(m.x-cx*0.3)%W,y=(m.y+Math.sin(m.p)*m.s-cy*0.3)%H;ctx.fillRect((x+W)%W,(y+H)%H,1,1)});
     ctx.imageSmoothingEnabled=true;ctx.drawImage(vig,0,0,W,H);ctx.imageSmoothingEnabled=false;
     if(boss&&boss.rage&&!boss.dead){ctx.fillStyle=`rgba(226,72,74,${0.05+0.04*Math.sin(run.time*6)})`;ctx.fillRect(0,0,W,H)}
@@ -1772,8 +1835,9 @@ function startDungeon(lid){
  * 光線跟著現實時間：白天明亮、黃昏偏橘、夜晚只剩營火與火把，河邊有螢火蟲。
  */
 const HUB=(()=>{
-  const W=480,H=270,T=16,MW=40,MH=26,TAU=Math.PI*2;
-  const cv=$('hub'),ctx=cv.getContext('2d');const view=crisp(cv,W,H);
+  const T=16,MW=40,MH=26,TAU=Math.PI*2;let W=480,H=270;
+  const LT=makeLight();
+  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h)}});
   const tx_=x=>x*T+8,ty_=y=>y*T+12;
   const ST=[
     {id:'settings',name:'篝火',x:tx_(16),y:ty_(13),npc:null,lines:['溫暖的火光…在這裡休息、調整設定。']},
@@ -1850,6 +1914,8 @@ const HUB=(()=>{
       else if(v==='w'||v==='fall'||v==='bridge'){waterTiles.push({x:px,y:py,v,m:waterMask(xx,y)})}
       else ter(x,base,px,py);
     }
+    // 環境遮蔽：懸崖腳下的陰影
+    const ao=x.createLinearGradient(0,4*T,0,4*T+24);ao.addColorStop(0,'rgba(12,10,34,.5)');ao.addColorStop(1,'rgba(12,10,34,0)');x.fillStyle=ao;x.fillRect(0,4*T,MW*T,24);
   }
   function waterMask(xx,y){const w=v=>v==='w'||v==='fall'||v==='bridge';return['n','e','s','w'].filter((d,i)=>{const[a,b]=[[0,-1],[1,0],[0,1],[-1,0]][i];const n=at(xx+a,y+b);return w(n)||n==='X'||n==='top'&&y<=4}).join('')}
 
@@ -1887,10 +1953,15 @@ const HUB=(()=>{
 
   /* ---------- 時間（現實時鐘） ---------- */
   function daylight(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;
-    if(h>=7&&h<17)return{night:0,tint:null,name:'白天'};
-    if(h>=17&&h<19){const k=(h-17)/2;return{night:k*0.7,tint:`rgba(255,120,40,${0.12*(1-k)})`,name:'黃昏'}}
-    if(h>=5&&h<7){const k=1-(h-5)/2;return{night:k*0.7,tint:`rgba(255,170,120,${0.1*(1-k)})`,name:'清晨'}}
-    return{night:0.72,tint:null,name:'夜晚'}}
+    const DAY=[255,250,242],DUSK=[255,166,116],DAWN=[238,194,206],NIGHT=[56,64,122],mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+    let amb,name,night;
+    if(h>=7&&h<17){amb=DAY;name='白天';night=0}
+    else if(h>=17&&h<19){const k=(h-17)/2;amb=k<0.5?mix(DAY,DUSK,k*2):mix(DUSK,NIGHT,(k-0.5)*2);name='黃昏';night=k*0.72}
+    else if(h>=5&&h<7){const k=(h-5)/2;amb=k<0.5?mix(NIGHT,DAWN,k*2):mix(DAWN,DAY,(k-0.5)*2);name='清晨';night=(1-k)*0.72}
+    else{amb=NIGHT;name='夜晚';night=0.72}
+    // 太陽：早上影子朝西、傍晚朝東，越接近日出日落影子越長越淡
+    let sun=null;if(h>=6&&h<18.5){const k=(h-12.25)/6.25;sun={vx:k*1.3,vy:0.42+Math.abs(k)*0.6,a:0.5*(1-Math.abs(k)*0.35)}}
+    return{amb,name,night,sun,warm:(h>=15.5&&h<19)||(h>=5&&h<8.5)}}
 
   /* ---------- 更新 ---------- */
   function update(dt){
@@ -1970,6 +2041,18 @@ const HUB=(()=>{
     if(state&&!state.flags.board){const a={x:tx_(16),y:ty_(13)},b={x:tx_(12)+4,y:ty_(8)+6};ctx.save();
       for(let i=1;i<9;i++){const k=i/9,px=a.x+(b.x-a.x)*k+(i%2?3:-3),py=a.y+(b.y-a.y)*k,al=0.35+0.55*Math.max(0,Math.sin(t*4-i*0.7));ctx.fillStyle=`rgba(255,230,120,${al})`;ctx.fillRect(px-2,py-3,4,6);ctx.fillRect(px-1,py+4,2,2)}ctx.restore()}
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
+    // 投影：白天跟著太陽，夜晚由篝火往外投
+    const SX=x=>x-cx,SY=y=>y-cy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
+    const casters=[];props.forEach(p=>casters.push([p.n,true,p.x,p.y+1,false,0]));
+    ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
+    casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
+    [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
+    LT.shadowsBegin();let shA=0;
+    const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80;
+    if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
+    else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
+      for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore();
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -1997,17 +2080,32 @@ const HUB=(()=>{
     const mist=ctx.createRadialGradient((WF.x0+1.5)*T,4.3*T,2,(WF.x0+1.5)*T,4.3*T,40);mist.addColorStop(0,'rgba(255,255,255,.28)');mist.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=mist;ctx.fillRect((WF.x0-2)*T,2*T,7*T,5*T);
     if(P.tx!=null){ctx.strokeStyle='rgba(255,230,120,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(P.tx,P.ty,5,2.5,0,0,TAU);ctx.stroke()}
     ctx.restore();
-    // 時段光影
-    if(DL.tint){ctx.fillStyle=DL.tint;ctx.fillRect(0,0,W,H)}
-    if(DL.night>0.02){
-      dx.setTransform(1,0,0,1,0,0);dx.globalCompositeOperation='source-over';dx.clearRect(0,0,W,H);dx.fillStyle=`rgba(10,14,40,${DL.night})`;dx.fillRect(0,0,W,H);dx.globalCompositeOperation='destination-out';
-      const light=(x,y,r,a)=>{const g=dx.createRadialGradient(x-cx,y-cy,0,x-cx,y-cy,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');dx.fillStyle=g;dx.fillRect(x-cx-r,y-cy-r,r*2,r*2)};
-      light(tx_(16),ty_(13),120+Math.sin(t*7)*5,1);light(P.x,P.y-10,60,0.6);[5,9].forEach(x=>light(x*T+8,3*T,46,0.9));light(tx_(21),ty_(6)-50,40,0.7);light(tx_(22),ty_(19)-50,30,0.6);
-      flies.forEach(f=>light(f.x,f.y,10,0.8));
-      ctx.imageSmoothingEnabled=true;ctx.drawImage(dark,0,0,W,H);ctx.imageSmoothingEnabled=false;
-      ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore();
-    }
-    ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(tx_(16)-cx,ty_(13)-cy,0,tx_(16)-cx,ty_(13)-cy,70);g.addColorStop(0,`rgba(255,130,40,${0.12+0.2*DL.night})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(tx_(16)-cx-70,ty_(13)-cy-70,140,140);ctx.restore();
+    // 雲影（白天緩緩飄過地面）
+    if(DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
+      ctx.save();ctx.translate(x,y);ctx.scale(1.6,0.8);const g=ctx.createRadialGradient(0,0,0,0,0,70);g.addColorStop(0,'rgba(20,28,64,.15)');g.addColorStop(1,'rgba(20,28,64,0)');ctx.fillStyle=g;ctx.fillRect(-70,-70,140,140);ctx.restore()}}
+    // 光照圖：環境色 × 各光源
+    const fl=Math.sin(t*7)*0.06+Math.sin(t*13.3)*0.04;
+    LT.begin(DL.amb);
+    LT.add(SX(tx_(16)),SY(ty_(13)-8),112,[255,166,86],0.88+fl,0.13);
+    [5,9].forEach(x=>LT.add(SX(x*T+8),SY(3*T+4),52,[255,148,68],0.8+fl,0.16));
+    LT.add(SX(tx_(21)-4),SY(ty_(6)-60),48,[110,190,255],0.7+0.1*Math.sin(t*3),0.2);
+    LT.add(SX(tx_(22)),SY(ty_(19)-52),36,[255,214,120],0.6,0.16);
+    LT.add(SX((WF.x0+1.5)*T),SY(4.5*T),64,[120,170,255],0.25*DL.night/0.72,0);
+    LT.add(SX(P.x),SY(P.y-10),44,[190,200,255],0.25*DL.night/0.72,0);
+    if(state&&state.camp&&state.camp.forge)LT.add(SX(FAC.forge.x),SY(FAC.forge.y-8),40,[255,110,60],0.7+fl,0.14);
+    flies.forEach(f=>LT.add(SX(f.x),SY(f.y),12,[190,255,120],0.55*Math.min(1,f.life),0.5));
+    LT.apply(ctx);
+    // 夜晚：螢火蟲本體
+    if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
+    // 白天：斜射的光束與飄浮的花粉
+    if(DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
+      for(let i=0;i<5;i++){const x0=((i*173+t*3)%(W+300))-150,w=12+(i%3)*10,a=(DL.warm?0.075:0.045)*(0.65+0.35*Math.sin(t*0.5+i*2));
+        const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;
+        ctx.beginPath();ctx.moveTo(x0,0);ctx.lineTo(x0+w,0);ctx.lineTo(x0+w+dir*H*0.55,H);ctx.lineTo(x0+dir*H*0.55,H);ctx.closePath();ctx.fill()}
+      for(let i=0;i<26;i++){const x=((i*97+t*(4+i%5)-cx*0.4)%W+W)%W,y=((i*53+t*(2+i%3)+Math.sin(t*0.9+i)*8-cy*0.4)%H+H)%H;ctx.fillStyle=`rgba(255,240,180,${0.25+0.25*Math.sin(t*2+i)})`;ctx.fillRect(Math.round(x),Math.round(y),1,1)}
+      ctx.restore()}
+    // 暗角
+    {const g=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,Math.hypot(W,H)*0.6);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${0.32+0.2*DL.night})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
     drawHUD(t,DL);
     // 互動提示（最上層）
     ctx.save();ctx.translate(-cx,-cy);
@@ -2016,7 +2114,6 @@ const HUB=(()=>{
     else ST.forEach(s=>{if(Math.hypot(P.x-s.x,P.y-s.y)<130){ctx.font='11px Cubic11';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(s.name,s.x+1,s.y+13);ctx.fillStyle='rgba(255,250,235,.9)';ctx.fillText(s.name,s.x,s.y+12)}});
     ctx.restore();
   }
-  const dark=document.createElement('canvas');dark.width=W;dark.height=H;const dx=dark.getContext('2d');
   function drawHUD(t,DL){
     if(!state)return;const c=state.char,y0=H-44;
     ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0,140,38);ctx.strokeStyle='#4a3f58';ctx.lineWidth=1;ctx.strokeRect(6.5,y0+.5,139,37);
