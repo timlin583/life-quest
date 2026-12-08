@@ -326,18 +326,13 @@ function renderDungeon(){
     ['⚡ 耐力',S.stamina,`毅力 ${a.wil}`],['💥 爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
   ].map(([l,v,s])=>`<div class="cstat"><span>${l}</span><b>${v}</b><span>${s}</span></div>`).join('');
   const tutDone=!!D.cleared.tut;
-  $('levelList').innerHTML=`<div class="level train" style="--lt:${TRAIN.ui}">
-      <div class="boss">${sprHTML(ATLAS.a.orc_warrior_idle[0],2.5)}</div>
-      <div class="body"><div class="n">${TRAIN.name} ${tutDone?'<span class="tag ok">✅ 已完成</span>':'<span class="tag rw">新手必修</span>'}</div>
-        <div class="d">${TRAIN.desc}</div>
-        <div class="tags"><span class="tag">課題 ${TSTAGES.length}</span><span class="tag">不消耗挑戰券</span>${tutDone?'':`<span class="tag rw">首次完成 +${TRAIN.reward.exp} EXP · +${TRAIN.reward.gold} G · 🎫+1</span>`}</div></div>
-      <button class="btn big ${tutDone?'ghost':''}" data-go="tut">${tutDone?'複習':'開始訓練'}</button></div>`+LEVELS.map((L,i)=>{
+  $('levelList').innerHTML=''+LEVELS.map((L,i)=>{
     const locked=i===0?!tutDone&&!D.cleared[L.id]:!D.cleared[LEVELS[i-1].id],cleared=D.cleared[L.id];
     const rw=cleared?{exp:L.reward.exp>>1,gold:L.reward.gold>>1}:L.reward;
     return`<div class="level ${locked?'locked':''}" style="--lt:${L.ui}">
       <div class="boss">${sprHTML(ATLAS.a[L.boss.sprite+'_idle'][0],2.5)}</div>
       <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">✅ 已通關</span>':''}</div>
-        <div class="d">${locked?`先${i===0?'完成':'通關'}「${i===0?TRAIN.name:LEVELS[i-1].name}」才能進入`:L.desc}</div>
+        <div class="d">${locked?`${i===0?'先到營地西南邊的訓練場，找教官完成新兵訓練':`先通關「${LEVELS[i-1].name}」才能進入`}`:L.desc}</div>
         ${locked?'':`<div class="tags"><span class="tag">房間 ${L.rooms}</span><span class="tag">Boss：${L.boss.name}</span><span class="tag rw">${cleared?'重複挑戰 ':''}+${rw.exp} EXP · +${rw.gold} G</span>${D.best[L.id]?`<span class="tag">最佳 ${D.best[L.id]}s</span>`:''}</div>
         <div class="mobs">${L.pool.map(m=>sprHTML(ATLAS.a[m+'_idle'][0],1.5)).join('')}</div>`}
       </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">🎫 ×1（剩 ${state.tickets}）</small></button>`}</div>`;

@@ -756,18 +756,13 @@ function renderDungeon(){
     ['⚡ 耐力',S.stamina,`毅力 ${a.wil}`],['💥 爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
   ].map(([l,v,s])=>`<div class="cstat"><span>${l}</span><b>${v}</b><span>${s}</span></div>`).join('');
   const tutDone=!!D.cleared.tut;
-  $('levelList').innerHTML=`<div class="level train" style="--lt:${TRAIN.ui}">
-      <div class="boss">${sprHTML(ATLAS.a.orc_warrior_idle[0],2.5)}</div>
-      <div class="body"><div class="n">${TRAIN.name} ${tutDone?'<span class="tag ok">✅ 已完成</span>':'<span class="tag rw">新手必修</span>'}</div>
-        <div class="d">${TRAIN.desc}</div>
-        <div class="tags"><span class="tag">課題 ${TSTAGES.length}</span><span class="tag">不消耗挑戰券</span>${tutDone?'':`<span class="tag rw">首次完成 +${TRAIN.reward.exp} EXP · +${TRAIN.reward.gold} G · 🎫+1</span>`}</div></div>
-      <button class="btn big ${tutDone?'ghost':''}" data-go="tut">${tutDone?'複習':'開始訓練'}</button></div>`+LEVELS.map((L,i)=>{
+  $('levelList').innerHTML=''+LEVELS.map((L,i)=>{
     const locked=i===0?!tutDone&&!D.cleared[L.id]:!D.cleared[LEVELS[i-1].id],cleared=D.cleared[L.id];
     const rw=cleared?{exp:L.reward.exp>>1,gold:L.reward.gold>>1}:L.reward;
     return`<div class="level ${locked?'locked':''}" style="--lt:${L.ui}">
       <div class="boss">${sprHTML(ATLAS.a[L.boss.sprite+'_idle'][0],2.5)}</div>
       <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">✅ 已通關</span>':''}</div>
-        <div class="d">${locked?`先${i===0?'完成':'通關'}「${i===0?TRAIN.name:LEVELS[i-1].name}」才能進入`:L.desc}</div>
+        <div class="d">${locked?`${i===0?'先到營地西南邊的訓練場，找教官完成新兵訓練':`先通關「${LEVELS[i-1].name}」才能進入`}`:L.desc}</div>
         ${locked?'':`<div class="tags"><span class="tag">房間 ${L.rooms}</span><span class="tag">Boss：${L.boss.name}</span><span class="tag rw">${cleared?'重複挑戰 ':''}+${rw.exp} EXP · +${rw.gold} G</span>${D.best[L.id]?`<span class="tag">最佳 ${D.best[L.id]}s</span>`:''}</div>
         <div class="mobs">${L.pool.map(m=>sprHTML(ATLAS.a[m+'_idle'][0],1.5)).join('')}</div>`}
       </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">🎫 ×1（剩 ${state.tickets}）</small></button>`}</div>`;
@@ -1942,10 +1937,11 @@ const HUB=(()=>{
     {id:'camp',name:'營地工頭',x:tx_(8),y:ty_(13),npc:'lizard_m',face:1,lines:['營地要擴建了嗎？','給我金幣，我幫你蓋設施。']},
     {id:'stats',name:'冒險日誌',x:tx_(11),y:ty_(19),npc:'wizard_f',face:1,lines:['你的每一步我都記下來了。']},
     {id:'ach',name:'英靈碑',x:tx_(22),y:ty_(19),npc:null,lines:['刻著歷代英雄的名字。']},
+    {id:'train',name:'新兵訓練場',x:tx_(4)+4,y:ty_(15),npc:'orc_masked',face:1,lines:['菜鳥！先來把基本功練好！','翻滾、格擋、彈反，一個都不能少。','訓練不收挑戰券，隨時來。']},
   ];
   const FAC={library:{x:tx_(14),y:ty_(20)},gym:{x:tx_(4),y:ty_(10)},forge:{x:tx_(19),y:ty_(10)},market:{x:tx_(33),y:ty_(16)},shrine:{x:tx_(25),y:ty_(12)}};
   const P={x:tx_(16),y:ty_(15),face:1,t:0,moving:false,hw:4,hh:3,stepT:0,tx:null,ty:null,auto:null};
-  window.__hub={P};
+  window.__hub={P,dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
   const cam={x:0,y:0};let near=null,lastNear=null,lineIdx=0,lineT=0,hintA=1,started=false;
   let embers=[],spray=[],flies=[],birdT=3,glints=[];
   const keys={},touch={on:false,id:null,ox:0,oy:0,mx:0,my:0};
@@ -1966,10 +1962,15 @@ const HUB=(()=>{
     for(let x=29;x<=32;x++)if(at(x,16)==='w')set(x,16,'bridge');
     // 廣場
     for(let y=10;y<=16;y++)for(let x=12;x<=20;x++)if(Math.hypot((x-16)*1,(y-13)*1.25)<4.2)set(x,y,'plaza');
+    // 各站點的地面：讓每個 NPC 有自己的「場地」
+    const patch=(cx,cy,rx,ry,v)=>{for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){if(((x-cx)/rx)**2+((y-cy)/ry)**2<=1&&at(x,y)==='g')set(x,y,v)}};
+    patch(12,8.4,2.3,1.6,'cobble');patch(22,5.8,2.6,1.6,'flag');patch(7,4.6,3.2,1.2,'cobble');patch(35.6,12.4,2.6,1.8,'cobble');
+    patch(7.2,13.2,2.6,1.6,'dirt');patch(11.8,19.2,1.8,1.3,'dirt');patch(22,19.3,2.2,1.6,'cobble');
+    for(let y=17;y<=21;y++)for(let x=3;x<=8;x++)if(at(x,y)==='g')set(x,y,'sand');
     // 小徑
     const path=(pts)=>{for(let i=0;i<pts.length-1;i++){let[x,y]=pts[i];const[x2,y2]=pts[i+1];while(x!==x2||y!==y2){if(at(x,y)==='g')set(x,y,'p');if(x!==x2)x+=Math.sign(x2-x);else y+=Math.sign(y2-y)}if(at(x2,y2)==='g')set(x2,y2,'p')}};
     path([[13,11],[12,9]]);path([[14,10],[14,6],[7,6],[7,4]]);path([[19,11],[22,8],[22,7]]);path([[20,14],[28,14],[28,16],[33,16],[34,13]]);
-    path([[12,14],[9,14]]);path([[14,16],[12,19],[11,19]]);path([[18,16],[22,19]]);
+    path([[12,14],[9,14],[9,15],[6,15],[6,17]]);path([[14,16],[12,19],[11,19]]);path([[18,16],[22,19]]);
     // 水邊高草、花
     for(let y=4;y<MH;y++)for(let x=0;x<MW;x++){if(at(x,y)!=='g')continue;const nearW=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>at(x+a,y+b)==='w');const r=rr();
       if(nearW&&r<0.35)set(x,y,'tall');else if(r<0.05)set(x,y,'flowers');else if(r<0.1)set(x,y,'g2');else if(r<0.13)set(x,y,'lit')}
@@ -1979,21 +1980,106 @@ const HUB=(()=>{
     const free=(x,y,r=1)=>{for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const v=at(x+dx,y+dy);if(v!=='g'&&v!=='g2'&&v!=='lit'&&v!=='flowers'&&v!=='tall')return false}
       if(ST.some(s=>Math.hypot(s.x-tx_(x),s.y-ty_(y))<40))return false;if(Object.values(FAC).some(f=>Math.hypot(f.x-tx_(x),f.y-ty_(y))<30))return false;return!props.some(p=>Math.hypot(p.x-tx_(x),p.y-ty_(y))<18)};
     const tree=(x,y,n)=>props.push({x:tx_(x),y:ty_(y)+2,r:6,n,big:true});
+    buildDecor();
     // 邊緣森林
     for(let y=4;y<MH;y++){[0,1,MW-1,MW-2].forEach(x=>{if(rr()<0.75&&free(x,y,0))tree(x,y,rr()<0.5?'pine':'tree')})}
     for(let x=0;x<MW;x++){[MH-1,MH-2].forEach(y=>{if(rr()<0.7&&free(x,y,0))tree(x,y,rr()<0.4?'pine':rr()<0.5?'tree':'tree_autumn')})}
     for(let k=0;k<60;k++){const x=2+Math.floor(rr()*(MW-4)),y=5+Math.floor(rr()*(MH-7));if(free(x,y,1))tree(x,y,pick(['tree','pine','bush','tree','tree_autumn']))}
     for(let k=0;k<18;k++){const x=2+Math.floor(rr()*(MW-4)),y=5+Math.floor(rr()*(MH-7));if(free(x,y,0))props.push({x:tx_(x),y:ty_(y),r:5,n:pick(['rock','boulder','stump','mushroom','rock'])})}
-    // 商人的柵欄與貨物
-    [[33,10],[34,10],[36,10],[37,10]].forEach(([x,y])=>props.push({x:tx_(x),y:ty_(y),r:6,n:'fence_h'}));
-    props.push({x:tx_(36),y:ty_(12)+2,r:7,n:'crate'},{x:tx_(37),y:ty_(12)+2,r:7,n:'barrel'},{x:tx_(36)+6,y:ty_(13)+4,r:6,n:'barrel'});
-    // 工頭工具
-    props.push({x:tx_(7),y:ty_(12),r:7,n:'crate'},{x:tx_(6),y:ty_(13),r:7,n:'barrel'});
-    // 日誌桌
-    props.push({x:tx_(12),y:ty_(19),r:7,n:'crate',book:true});
-    // 路牌
-    props.push({x:tx_(14),y:ty_(7),r:4,n:'sign'},{x:tx_(27),y:ty_(15),r:4,n:'sign'});
   }
+  /* ---------- 場景擺設（手繪像素小物） ---------- */
+  const under=[],decoLights=[];
+  const X=x=>x*T+8,Y=y=>y*T+12;
+  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
+  const blob=(x,y,w=6,a=.25)=>{ctx.fillStyle=`rgba(0,0,0,${a})`;ctx.beginPath();ctx.ellipse(x,y,w,2.2,0,0,TAU);ctx.fill()};
+  const add=(x,y,r,draw,lt)=>{props.push({x,y,r,draw});if(lt)decoLights.push(lt)};
+  const D={
+    bench(x,y){blob(x,y,9);R(x-9,y-6,18,3,'#8a5a32');R(x-9,y-6,18,1,'#b07a48');R(x-8,y-3,2,3,'#4a2e18');R(x+6,y-3,2,3,'#4a2e18')},
+    log(x,y){blob(x,y,7);R(x-6,y-6,12,5,'#7a4e2a');R(x-6,y-6,12,1,'#a06a3a');R(x-7,y-6,2,5,'#d0a878');R(x-7,y-4,1,1,'#8a5a32');R(x+5,y-6,2,5,'#d0a878')},
+    post(x,y,t){blob(x,y,4);R(x,y-22,1,22,'#3a2a1e');R(x-1,y-22,6,1,'#3a2a1e');R(x+3,y-21,1,1,'#3a2a1e');R(x+2,y-20,3,4,'#2a1a10');R(x+2,y-19,3,2,`rgb(255,${200+Math.round(30*Math.sin(t*6+x))},110)`)},
+    candle(x,y,t){R(x,y-3,1,3,'#efe4c8');ctx.save();ctx.globalCompositeOperation='lighter';R(x,y-5-(Math.sin(t*9+x)>0.6?1:0),1,2,'#ffb040');ctx.restore()},
+    shelf(x,y){blob(x,y,9);R(x-8,y-22,16,22,'#5a3a20');R(x-7,y-21,14,20,'#2a1810');[-14,-7].forEach(o=>R(x-7,y+o,14,1,'#5a3a20'));
+      const C=['#c0303a','#4fa4e0','#6cc552','#e8c24a','#b07cff','#efe4c8'];[[-21,6],[-14,6],[-7,6]].forEach(([o,h],j)=>{let cx=x-7;for(let i=0;cx<x+6;i++){const w=1+((i*7+j*3)%2),hh=h-((i*5+j)%3);R(cx,y+o+(h-hh),w,hh,C[(i*3+j*2)%C.length]);cx+=w+((i+j)%3===0?1:0)}})},
+    desk(x,y,t){blob(x,y,11);R(x-10,y-8,20,3,'#8a5a32');R(x-10,y-8,20,1,'#b07a48');R(x-10,y-5,20,3,'#6a4426');R(x-9,y-2,2,2,'#4a2e18');R(x+7,y-2,2,2,'#4a2e18');
+      R(x-4,y-11,8,3,'#efe4c8');R(x,y-11,1,3,'#b8a888');R(x-3,y-10,2,1,'#9a8a6a');R(x+1,y-10,2,1,'#9a8a6a');R(x+6,y-14,1,4,'#f1e7d6');R(x+5,y-10,3,2,'#2a2233');D.candle(x-8,y-8,t)},
+    scrolls(x,y){[[0,0],[4,-1],[2,-3]].forEach(([a,b])=>{R(x+a-3,y+b-2,6,2,'#efe4c8');R(x+a,y+b-2,1,2,'#c0303a')})},
+    stall(x,y,t){blob(x,y,17,.3);R(x-16,y-10,32,10,'#7a4e2a');R(x-16,y-10,32,1,'#5a3a20');R(x-17,y-12,34,2,'#a06a3a');R(x-16,y-32,2,22,'#5a3a20');R(x+14,y-32,2,22,'#5a3a20');
+      for(let i=0;i<9;i++){const c=i%2?'#e2484a':'#f1e7d6';R(x-18+i*4,y-36,4,6,c);R(x-17+i*4,y-30,2,1,c)}R(x-18,y-37,36,1,'#8a2a2a');
+      ['flask_big_red','flask_big_blue','flask_big_green','flask_big_yellow'].forEach((n,i)=>spr(ctx,n,x-16+i*8,y-26));spr(ctx,fr('coin',t,8),x+10,y-16);
+      R(x+8,y-29,1,4,'#3a2a1e');R(x+7,y-25,3,3,`rgb(255,${210+Math.round(25*Math.sin(t*5))},120)`)},
+    rugGoods(x,y,t){R(x-10,y-5,20,8,'#6a2a3a');R(x-9,y-4,18,6,'#8a3a4a');R(x-10,y-5,20,1,'#c8a040');R(x-10,y+2,20,1,'#c8a040');spr(ctx,'flask_small_red',x-9,y-13);spr(ctx,'flask_small_blue',x-2,y-13);spr(ctx,'weapon_katana',x+3,y-18)},
+    bench2(x,y){D.bench(x,y)},
+    workbench(x,y){blob(x,y,12);R(x-12,y-9,24,3,'#a06a3a');R(x-12,y-9,24,1,'#c8905a');R(x-11,y-6,2,6,'#5a3a20');R(x+9,y-6,2,6,'#5a3a20');R(x-11,y-3,22,1,'#5a3a20');
+      R(x-8,y-12,7,2,'#b8c0c8');R(x-8,y-12,7,1,'#e0e8f0');R(x-1,y-12,3,2,'#6a4426');R(x+4,y-14,1,5,'#6a4426');R(x+2,y-15,5,2,'#8a8a96');R(x+5,y-11,4,2,'#d0a878')},
+    logs(x,y){blob(x,y,10);[[-8,-5],[-2,-5],[4,-5],[-5,-10],[1,-10]].forEach(([a,b])=>{R(x+a,y+b,6,5,'#5a3a20');R(x+a+1,y+b+1,4,3,'#d0a878');R(x+a+2,y+b+2,2,1,'#a06a3a')})},
+    planks(x,y){blob(x,y,12);for(let i=0;i<4;i++)R(x-12+(i%2),y-3-i*3,24,3,i%2?'#a06a3a':'#c8905a');R(x-12,y-12,24,1,'#e0b07a')},
+    frame(x,y){blob(x,y,12,.2);R(x-12,y-30,2,30,'#7a4e2a');R(x+10,y-30,2,30,'#7a4e2a');R(x-12,y-30,24,2,'#a06a3a');R(x-12,y-16,24,2,'#a06a3a');
+      for(let i=0;i<10;i++)R(x-10+i*2,y-28+i*1.2,2,2,'#8a5a32')},
+    barrow(x,y){blob(x,y,8);R(x-6,y-8,10,5,'#6a6a76');R(x-6,y-8,10,1,'#9a9aa6');R(x+4,y-6,5,1,'#5a3a20');R(x-5,y-3,3,3,'#2a2233');R(x-1,y-10,4,2,'#d0a878')},
+    rack(x,y){blob(x,y,11);R(x-12,y-22,2,22,'#5a3a20');R(x+10,y-22,2,22,'#5a3a20');R(x-12,y-22,24,2,'#7a4e2a');R(x-12,y-5,24,2,'#7a4e2a');
+      [['weapon_spear',-7],['weapon_axe',0],['weapon_knight_sword',7]].forEach(([n,o])=>{const[w,h]=sz(n);spr(ctx,n,x+o-w/2,y-4-Math.min(h,26))})},
+    dummy(x,y,t){blob(x,y,6);const sw=Math.round(Math.sin(t*1.7+x)*0.6);R(x-1,y-20,2,20,'#5a3a20');R(x-7+sw,y-15,14,2,'#5a3a20');R(x-4+sw,y-17,8,10,'#d8b060');R(x-4+sw,y-12,8,1,'#b8903a');R(x-4+sw,y-9,8,1,'#b8903a');
+      R(x-3+sw,y-23,6,6,'#e8c878');R(x-2+sw,y-21,1,1,'#5a3a20');R(x+1+sw,y-21,1,1,'#5a3a20');R(x-1+sw,y-14,2,2,'#e2484a')},
+    target(x,y){blob(x,y,7);R(x-5,y-6,1,6,'#5a3a20');R(x+4,y-6,1,6,'#5a3a20');[[8,'#f1e7d6'],[6,'#e2484a'],[4,'#f1e7d6'],[2,'#e2484a'],[1,'#ffd84a']].forEach(([r,c])=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y-13,r,0,TAU);ctx.fill()})},
+    hay(x,y){blob(x,y,8);R(x-7,y-7,14,7,'#d8b060');R(x-6,y-8,12,1,'#e8c878');R(x-7,y-4,14,1,'#b8903a');R(x-7,y-2,14,1,'#b8903a')},
+    grave(x,y,k){blob(x,y,5);R(x-4,y-11,8,11,'#8a8a96');R(x-3,y-12,6,1,'#8a8a96');R(x-4,y-11,1,11,'#6a6a76');R(x-1,y-9,2,6,'#5a5a66');R(x-3,y-7,6,2,'#5a5a66');R(x-4,y-1,8,1,'#4a4a56')},
+    flowers(x,y){[[0,0,'#e2484a'],[3,-1,'#ffd84a'],[-3,1,'#f1e7d6'],[1,2,'#b07cff'],[-2,-2,'#e2484a']].forEach(([a,b,c])=>{R(x+a,y+b,1,1,'#3a7a2a');R(x+a,y+b-1,1,1,c)})},
+    crystal(x,y,t){const by=y-14+Math.sin(t*2+x)*2;blob(x,y,4,.2);ctx.save();ctx.globalCompositeOperation='lighter';[[0,1],[-1,3],[-2,5],[-2,5],[-1,3],[0,1]].forEach(([o,w],i)=>R(x+o,by+i,w,1,i<3?'#bfe8ff':'#5aa8ff'));ctx.restore()},
+    rune(x,y,t){blob(x,y,5);R(x-3,y-12,6,12,'#6a6a76');R(x-3,y-12,6,1,'#8a8a96');ctx.save();ctx.globalCompositeOperation='lighter';const a=0.5+0.5*Math.sin(t*2+x);ctx.fillStyle=`rgba(127,208,255,${a})`;[[0,-10],[-1,-8],[1,-7],[0,-5],[-1,-3]].forEach(([u,v])=>ctx.fillRect(x+u,y+v,1,1));ctx.restore()},
+    pillar(x,y){blob(x,y,8);spr(ctx,'column_base',x-8,y-16);R(x-6,y-20,12,4,'#5a5060');R(x-4,y-22,5,2,'#5a5060');R(x+6,y-3,3,2,'#6a6070');R(x-10,y-2,2,2,'#6a6070')},
+    skull(x,y){spr(ctx,'skull',x-8,y-13)},
+    bones(x,y){ter(ctx,'bones',x-8,y-12)},
+    sign(x,y){ter(ctx,'sign',x-8,y-14)},
+    pole(x,y,t,c){blob(x,y,4);R(x,y-34,1,34,'#5a3a20');R(x-1,y-35,3,1,'#c8a040');spr(ctx,'wall_banner_'+c,x+1,y-33)},
+    pot(x,y,t){blob(x,y,6);R(x-6,y-14,1,14,'#3a2a1e');R(x+5,y-14,1,14,'#3a2a1e');R(x-6,y-14,12,1,'#3a2a1e');R(x-4,y-8,8,5,'#2a2430');R(x-5,y-8,10,1,'#4a4450');
+      ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<3;i++){const k=(t*0.6+i/3)%1;ctx.fillStyle=`rgba(255,255,255,${0.35*(1-k)})`;ctx.fillRect(Math.round(x-1+Math.sin(t*2+i)*2),Math.round(y-10-k*12),2,2)}ctx.restore()},
+    crates(x,y){blob(x,y,9);ter(ctx,'crate',x-12,y-15);ter(ctx,'crate',x-3,y-15);ter(ctx,'crate',x-8,y-25)},
+    barrel(x,y){blob(x,y,6);ter(ctx,'barrel',x-8,y-14)},
+    crate(x,y){blob(x,y,6);ter(ctx,'crate',x-8,y-14)},
+    mailbox(x,y){blob(x,y,4);R(x,y-10,1,10,'#5a3a20');R(x-3,y-15,7,5,'#c0303a');R(x-3,y-15,7,1,'#e2484a');R(x+3,y-14,1,3,'#ffd84a')},
+    fenceH(x,y){ter(ctx,'fence_h',x-8,y-14)},
+    fenceV(x,y){ter(ctx,'fence_v',x-8,y-14)},
+  };
+  function buildDecor(){
+    const L=(dx,dy,r,rgb,a)=>[dx,dy,r,rgb,a];
+    // 篝火廣場：圍坐的原木、煮湯的鍋、四角的燈柱
+    [[14.6,12.7],[17.4,12.7],[14.9,14.3]].forEach(([a,b])=>add(X(a),Y(b),5,D.log));
+    add(X(17.6),Y(14.3),5,D.pot);
+    add(X(12.7),Y(11.2),3,D.post,L(X(12.7)+3,Y(11.2)-18,40,[255,190,110],0.8));add(X(19.6),Y(15.6),3,D.post,L(X(19.6)+3,Y(15.6)-18,40,[255,190,110],0.8));
+    // 任務告示板：公會旗、燈柱、長椅、信箱、成堆的委託書
+    add(X(14.3),Y(7.4),3,(x,y,t)=>D.pole(x,y,t,'yellow'));
+    add(X(10.3),Y(8.2),3,D.post,L(X(10.3)+3,Y(8.2)-18,42,[255,190,110],0.8));
+    add(X(10.7),Y(9.8),7,D.bench);add(X(9.6),Y(7.6),4,D.mailbox);under.push((t)=>D.scrolls(X(13.5),Y(8.6)));add(X(13.8),Y(9.4),7,D.crates);
+    // 修練祭壇：書架、浮空水晶、符文石、蠟燭圈
+    add(X(23.7),Y(5),8,D.shelf);add(X(20.1),Y(5.3),4,D.rune);add(X(24.4),Y(6.9),4,D.rune);
+    add(X(19.4),Y(7.2),3,D.crystal,L(X(19.4),Y(7.2)-14,30,[120,200,255],0.7));add(X(25),Y(4.6),3,D.crystal,L(X(25),Y(4.6)-14,30,[120,200,255],0.7));
+    for(let i=0;i<6;i++){const a=i/6*TAU+0.3,cx=X(21)-4+Math.cos(a)*17,cy=Y(6)-4+Math.sin(a)*8;under.push(t=>D.candle(cx,cy,t));decoLights.push(L(cx,cy-4,14,[255,180,90],0.5))}
+    // 地牢入口：斷柱、骷髏、骨頭、警告牌、懸崖上的紅旗
+    add(X(4.2),Y(4.4),7,D.pillar);add(X(10.1),Y(4.5),7,D.pillar);add(X(5.4),Y(5.2),3,D.skull);add(X(9.3),Y(5.4),3,D.bones);add(X(11.3),Y(5.6),4,D.sign);
+    under.push(t=>{spr(ctx,'wall_banner_red',4*T,2*T);spr(ctx,'wall_banner_red',10*T,2*T)});
+    // 旅行商人：條紋攤位、地毯上的商品、燈柱、木桶
+    add(X(36.3),Y(11.4),12,D.stall,L(X(36.3)+9,Y(11.4)-24,40,[255,200,120],0.8));
+    under.push(t=>D.rugGoods(X(34),Y(13.4),t));add(X(33.4),Y(12),3,D.post,L(X(33.4)+3,Y(12)-18,42,[255,190,110],0.8));
+    add(X(38),Y(12.8),6,D.barrel);add(X(38.3),Y(11.6),6,D.crate);
+    [[33,10],[34,10],[38,10]].forEach(([a,b])=>add(X(a),Y(b)-4,6,D.fenceH));
+    // 營地工頭：工作台、木材堆、原木、施工中的木架、推車
+    add(X(9.7),Y(12.5),8,D.workbench);add(X(5.9),Y(12.3),8,D.logs);add(X(6.1),Y(14.4),8,D.planks);add(X(4.4),Y(12.9),8,D.frame);add(X(8.3),Y(14.5),6,D.barrow);
+    // 冒險日誌：書桌、書架、捲軸、燈柱
+    add(X(12.4),Y(19.1),9,D.desk,L(X(12.4)-8,Y(19.1)-12,26,[255,190,110],0.7));add(X(13.8),Y(18.2),8,D.shelf);under.push(t=>D.scrolls(X(10.2),Y(20)));
+    add(X(10.2),Y(18.3),3,D.post,L(X(10.2)+3,Y(18.3)-18,40,[255,190,110],0.8));
+    under.push(t=>{R(X(10.6)-12,Y(19.4)-4,30,8,'#4a2a5a');R(X(10.6)-11,Y(19.4)-3,28,6,'#6a3a7a');R(X(10.6)-12,Y(19.4)-4,30,1,'#c8a040')});
+    // 英靈碑：墓碑、花、蠟燭
+    [[20.6,18.5],[23.4,18.5],[20.3,20.3],[23.7,20.3]].forEach(([a,b])=>{add(X(a),Y(b),5,D.grave);under.push(()=>D.flowers(X(a)+5,Y(b)+1))});
+    [[-9,3],[9,3],[-5,6],[5,6]].forEach(([a,b])=>{const cx=X(22)+a,cy=Y(19)+b;under.push(t=>D.candle(cx,cy,t));decoLights.push(L(cx,cy-4,14,[255,180,90],0.55))});
+    // 新兵訓練場：柵欄圍起的沙地、稻草人、兵器架、標靶、乾草堆、軍旗
+    [2,3,4,8,9].forEach(x=>add(X(x),Y(16)-4,6,D.fenceH));for(let x=2;x<=9;x++)add(X(x),Y(22)-4,6,D.fenceH);
+    for(let y=17;y<=21;y++){add(X(2)-6,Y(y)-4,5,D.fenceV);add(X(9)+6,Y(y)-4,5,D.fenceV)}
+    [[4,18.4],[6.6,18.1],[7.9,19.8]].forEach(([a,b])=>add(X(a),Y(b),5,D.dummy));
+    add(X(3.6),Y(21.2),9,D.rack);add(X(6),Y(21.2),7,D.hay);add(X(8),Y(21.3),6,D.target);
+    add(X(7.6),Y(15.3),3,(x,y,t)=>D.pole(x,y,t,'red'));
+    [[4.55,16.5],[7.45,16.5],[2.6,19.6],[8.4,17.2]].forEach(([a,b])=>add(X(a),Y(b),3,D.post,L(X(a)+3,Y(b)-18,48,[255,180,100],0.85)));
+  }
+
   /* ---------- 預先繪製地面 ---------- */
   const ground=document.createElement('canvas');ground.width=MW*T;ground.height=MH*T;
   const waterTiles=[];
@@ -2004,6 +2090,8 @@ const HUB=(()=>{
       if(v==='top'){ter(x,'grass_c',px,py);if((xx*7+y*3)%5===0)ter(x,'bush',px,py)}
       else if(v==='cliff'){ter(x,y===2?'wall_top':'wall_brick',px,py);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(px,py,T,T)}
       else if(v==='plaza'){ter(x,(xx+y)%3?'flagstone':'flagstone_b',px,py)}
+      else if(v==='cobble'||v==='dirt'||v==='sand'){ter(x,'grass',px,py);x.globalAlpha=0.92;ter(x,v,px,py);x.globalAlpha=1}
+      else if(v==='flag'){ter(x,(xx*3+y)%4?'flagstone':'flagstone_b',px,py)}
       else if(v==='p'){ter(x,'grass',px,py);const m=['n','e','s','w'].filter((d,i)=>{const[a,b]=[[0,-1],[1,0],[0,1],[-1,0]][i];const n=at(xx+a,y+b);return n==='p'||n==='plaza'||n==='bridge'||n==='dungeon'}).join('');ter(x,'path_'+(m||'x'),px,py)}
       else if(v==='w'||v==='fall'||v==='bridge'){waterTiles.push({x:px,y:py,v,m:waterMask(xx,y)})}
       else ter(x,base,px,py);
@@ -2033,7 +2121,11 @@ const HUB=(()=>{
   cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id){touch.on=false;if(Math.hypot(touch.mx-touch.ox,touch.my-touch.oy)<8){const w=toWorld(t.clientX,t.clientY),s=stationAt(w);if(s){P.auto=s;P.tx=s.x;P.ty=s.y+14}else{P.tx=w.x;P.ty=w.y}}}});
   document.querySelector('.hubpad [data-h=act]').addEventListener('touchstart',e=>{e.preventDefault();if(active())interact()},{passive:false});
   let padA=false;
-  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;AUDIO.play('page',0.6);openSheet(near.id)}
+  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;AUDIO.play('page',0.6);if(near.id==='train')return trainModal();openSheet(near.id)}
+  function trainModal(){const done=!!state.dungeon.cleared.tut;
+    modal(`<h2>⚔ 新兵訓練場</h2><p>教官格雷：「${done?'又來複習啦？隨時歡迎。':'菜鳥！進地牢之前，先在這裡把基本功練好！'}」<br><br>
+      10 個課題：移動、攻擊、連擊、蓄力重擊、翻滾、格擋、完美彈反、閃避紅光、戰技與補血、實戰。<br>每完成一個課題，下一間的門才會打開。<b>不消耗挑戰券</b>${done?'。':`；首次完成 +${TRAIN.reward.exp} EXP・+${TRAIN.reward.gold} G・🎫 挑戰券 +1，並解鎖 1-1。`}</p>`,
+      [{t:done?'再練一次':'開始訓練',fn:()=>{startDungeon('tut')}},{t:'等一下',cls:'ghost'}])}
 
   /* ---------- 碰撞 ---------- */
   function solid(px,py){const x=Math.floor(px/T),y=Math.floor(py/T);if(blocked(x,y))return true;
@@ -2132,12 +2224,14 @@ const HUB=(()=>{
     // 地牢入口：懸崖上的洞窟與火把
     spr(ctx,'doors_leaf_closed',6*T,2*T);
     // 新手腳印
-    if(state&&!state.flags.board){const a={x:tx_(16),y:ty_(13)},b={x:tx_(12)+4,y:ty_(8)+6};ctx.save();
+    const guide=state&&!state.flags.board?{x:tx_(12)+4,y:ty_(8)+6}:state&&!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?{x:tx_(4)+4,y:ty_(15)+6}:null;
+    if(guide){const a={x:tx_(16),y:ty_(13)},b=guide;ctx.save();
       for(let i=1;i<9;i++){const k=i/9,px=a.x+(b.x-a.x)*k+(i%2?3:-3),py=a.y+(b.y-a.y)*k,al=0.35+0.55*Math.max(0,Math.sin(t*4-i*0.7));ctx.fillStyle=`rgba(255,230,120,${al})`;ctx.fillRect(px-2,py-3,4,6);ctx.fillRect(px-1,py+4,2,2)}ctx.restore()}
+    under.forEach(f=>f(t));
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
     // 投影：白天跟著太陽，夜晚由篝火往外投
     const SX=x=>x-cx,SY=y=>y-cy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
-    const casters=[];props.forEach(p=>casters.push([p.n,true,p.x,p.y+1,false,0]));
+    const casters=[];props.forEach(p=>{if(!p.draw)casters.push([p.n,true,p.x,p.y+1,false,0])});
     ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
     [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
@@ -2148,7 +2242,7 @@ const HUB=(()=>{
       for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
     ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore();
     const list=[];
-    props.forEach(p=>list.push({y:p.y,d:()=>{if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
+    props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
     // 任務告示板
     list.push({y:ty_(8)-6,d:()=>{const x=tx_(12)-12,y=ty_(8)-30;ctx.fillStyle='#4a2e18';ctx.fillRect(x+2,y+14,2,14);ctx.fillRect(x+18,y+14,2,14);ctx.fillStyle='#7a4e2a';ctx.fillRect(x,y,22,16);ctx.fillStyle='#5a3a20';ctx.fillRect(x,y+14,22,2);
@@ -2188,6 +2282,7 @@ const HUB=(()=>{
     LT.add(SX(P.x),SY(P.y-10),44,[190,200,255],0.25*DL.night/0.72,0);
     if(state&&state.camp&&state.camp.forge)LT.add(SX(FAC.forge.x),SY(FAC.forge.y-8),40,[255,110,60],0.7+fl,0.14);
     flies.forEach(f=>LT.add(SX(f.x),SY(f.y),12,[190,255,120],0.55*Math.min(1,f.life),0.5));
+    decoLights.forEach(([x,y,r,c,a])=>LT.add(SX(x),SY(y),r,c,a*(0.4+0.6*Math.min(1,DL.night/0.5))+fl*0.5,0.12));
     LT.apply(ctx);
     // 夜晚：螢火蟲本體
     if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
@@ -2203,6 +2298,7 @@ const HUB=(()=>{
     drawHUD(t,DL);
     // 互動提示（最上層）
     ctx.save();ctx.translate(-cx,-cy);
+    if(state&&!state.dungeon.cleared.tut&&near?.id!=='train'){const s=ST.find(s=>s.id==='train'),b=Math.round(Math.sin(t*5)*2);ctx.fillStyle='#0a080d';ctx.fillRect(s.x-2,s.y-36+b,5,9);ctx.fillStyle='#ffd84a';ctx.fillRect(s.x-1,s.y-35+b,3,5);ctx.fillRect(s.x-1,s.y-29+b,3,2)}
     if(near){const s=near,yy=s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20);
       if(lineT<3.5)bubble(s.x,yy-15,s.lines[lineIdx]);bubble(s.x,yy+(lineT<3.5?0:-2),(matchMedia('(pointer:coarse)').matches?'點「互動」':'E／點擊')+'　'+s.name,'#f2c14e','rgba(42,29,5,.9)')}
     else ST.forEach(s=>{if(Math.hypot(P.x-s.x,P.y-s.y)<130){ctx.font='11px Cubic11';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(s.name,s.x+1,s.y+13);ctx.fillStyle='rgba(255,250,235,.9)';ctx.fillText(s.name,s.x,s.y+12)}});
@@ -2221,7 +2317,8 @@ const HUB=(()=>{
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
     if(hintA>0.02){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText('WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
-    if(!state.flags.board){ctx.textAlign='center';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W/2-104,6,208,16);ctx.fillStyle=`rgba(242,193,78,${0.6+0.4*Math.sin(t*4)})`;ctx.fillText('▶ 跟著發光腳印，去任務告示板看看',W/2,18)}
+    const gtxt=!state.flags.board?'▶ 跟著發光腳印，去任務告示板看看':!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?'▶ 到西南邊的訓練場找教官，完成新兵訓練':null;
+    if(gtxt){ctx.textAlign='center';const gw=Math.ceil(ctx.measureText(gtxt).width)+16;ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(Math.round(W/2-gw/2),6,gw,16);ctx.fillStyle=`rgba(242,193,78,${0.6+0.4*Math.sin(t*4)})`;ctx.fillText(gtxt,W/2,18)}
   }
   let last=performance.now();
   function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;FPS.tick(now);
