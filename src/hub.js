@@ -6,7 +6,7 @@
 const HUB=(()=>{
   const T=16,MW=40,MH=26,TAU=Math.PI*2;let W=480,H=270;
   const LT=makeLight();
-  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h)}});
+  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1)}});
   const tx_=x=>x*T+8,ty_=y=>y*T+12;
   const ST=[
     {id:'settings',name:'篝火',x:tx_(16),y:ty_(13),npc:null,lines:['溫暖的火光…在這裡休息、調整設定。']},
@@ -21,7 +21,7 @@ const HUB=(()=>{
   ];
   const FAC={library:{x:tx_(14),y:ty_(20)},gym:{x:tx_(4),y:ty_(10)},forge:{x:tx_(19),y:ty_(10)},market:{x:tx_(33),y:ty_(16)},shrine:{x:tx_(25),y:ty_(12)}};
   const P={x:tx_(16),y:ty_(15),face:1,t:0,moving:false,hw:4,hh:2.5,stepT:0,tx:null,ty:null,auto:null,path:null,stuck:0,retried:false};
-  window.__hub={P,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
+  window.__hub={P,get cam(){return cam},view,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
   const cam={x:0,y:0};let near=null,lastNear=null,lineIdx=0,lineT=0,hintA=1,started=false;
   let embers=[],spray=[],flies=[],birdT=3,glints=[],leaves=[];
   const keys={},touch={on:false,id:null,ox:0,oy:0,mx:0,my:0};
@@ -306,7 +306,8 @@ const HUB=(()=>{
       const d=Math.hypot(dx,dy*1.3),tg=d<15?(dx>=0?1:-1)*(1-d/15)*1.7:0;c.vel+=(tg-c.bend)*70*dt-c.vel*8*dt;c.bend+=c.vel*dt;
       if(P.moving&&d<11&&Math.random()<0.12)leaves.push({x:c.x+4+Math.random()*8,y:c.y+6+Math.random()*6,vx:(dx>=0?1:-1)*rnd(8,22),vy:-rnd(10,24),life:rnd(0.4,0.8),c:pick(['#62b84f','#8fd06a','#4fa046'])})}
     leaves.forEach(l=>{l.x+=l.vx*dt;l.y+=l.vy*dt;l.vy+=40*dt;l.vx*=0.95;l.life-=dt});leaves=leaves.filter(l=>l.life>0);
-    cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*Math.min(1,dt*6);cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*Math.min(1,dt*6);
+    // 鏡頭：與幀率無關的指數平滑
+    const ck=1-Math.exp(-dt*7);cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*ck;cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*ck;
     // 環境音：瀑布／河流音量跟距離走；白天有鳥叫；營火劈啪
     const dW=Math.hypot(P.x-(WF.x0+1.5)*T,P.y-4*T);let dR=999;for(const w of waterTiles){const d=Math.hypot(P.x-w.x-8,P.y-w.y-8);if(d<dR)dR=d}
     AUDIO.ambient('river',Math.max(0.15*Math.max(0,1-dR/240),0.9*Math.max(0,1-dW/260)));
@@ -362,7 +363,7 @@ const HUB=(()=>{
   }
   function draw(){
     const S=view.S;ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
-    const t=P.t,cx=Math.round(cam.x),cy=Math.round(cam.y),DL=daylight();
+    PXS=view.S;const t=P.t,cx=snap(P.x)-snap(P.x-cam.x),cy=snap(P.y)-snap(P.y-cam.y),icx=Math.floor(cx),icy=Math.floor(cy),fox=icx-cx,foy=icy-cy,DL=daylight();
     ctx.fillStyle='#1d3a1a';ctx.fillRect(0,0,W,H);
     ctx.save();ctx.translate(-cx,-cy);
     ctx.drawImage(ground,0,0);drawWater(t);
@@ -376,7 +377,7 @@ const HUB=(()=>{
     under.forEach(f=>f(t));
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
     // 投影：白天跟著太陽，夜晚由篝火往外投
-    const SX=x=>x-cx,SY=y=>y-cy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
+    const SX=x=>x-icx,SY=y=>y-icy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
     const casters=[];props.forEach(p=>{if(!p.draw)casters.push([p.n,true,p.x,p.y+1,false,0])});
     ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
@@ -386,7 +387,7 @@ const HUB=(()=>{
     if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
     else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
       for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
-    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore()}
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA,fox,foy);ctx.restore()}
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -432,7 +433,7 @@ const HUB=(()=>{
     if(state&&state.camp&&state.camp.forge)LT.add(SX(FAC.forge.x),SY(FAC.forge.y-8),40,[255,110,60],0.7+fl,0.14);
     flies.forEach(f=>LT.add(SX(f.x),SY(f.y),12,[190,255,120],0.55*Math.min(1,f.life),0.5));
     decoLights.forEach(([x,y,r,c,a])=>LT.add(SX(x),SY(y),r,c,a*(0.4+0.6*Math.min(1,DL.night/0.5))+fl*0.5,0.12));
-    LT.apply(ctx);
+    LT.apply(ctx,fox,foy);
     // 夜晚：螢火蟲本體
     if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
     // 白天：斜射的光束與飄浮的花粉

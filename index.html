@@ -510,20 +510,22 @@ const ATLAS={"f":{"weapon_big_hammer":[0,0,10,37],"demon_big_idle_anim_f1":[11,0
 const IMG=new Image();
 const imgReady=new Promise(r=>{IMG.onload=()=>r(true);IMG.onerror=()=>r(false)});
 IMG.src='assets/atlas.png';
+/* 畫面像素對齊：畫布是邏輯像素×S 倍，位置對齊到 1/S 而不是整數邏輯像素，移動時每格只差 1 個實體像素，比較順 */
+let PXS=1;const snap=v=>Math.round(v*PXS)/PXS;
 function spr(ctx,n,x,y,flip,s=1){
   const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
-  if(flip){ctx.save();ctx.translate(Math.round(x)+w*s,Math.round(y));ctx.scale(-1,1);ctx.drawImage(IMG,sx,sy,w,h,0,0,w*s,h*s);ctx.restore()}
-  else ctx.drawImage(IMG,sx,sy,w,h,Math.round(x),Math.round(y),w*s,h*s);
+  if(flip){ctx.save();ctx.translate(snap(x)+w*s,snap(y));ctx.scale(-1,1);ctx.drawImage(IMG,sx,sy,w,h,0,0,w*s,h*s);ctx.restore()}
+  else ctx.drawImage(IMG,sx,sy,w,h,snap(x),snap(y),w*s,h*s);
 }
 function sprRot(ctx,n,x,y,ang,ox,oy,flipY){ // 以 (ox,oy) 為圖內支點旋轉
   const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
-  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(ang);if(flipY)ctx.scale(1,-1);
+  ctx.save();ctx.translate(snap(x),snap(y));ctx.rotate(ang);if(flipY)ctx.scale(1,-1);
   ctx.drawImage(IMG,sx,sy,w,h,-ox,-oy,w,h);ctx.restore();
 }
 const TER=new Image();const terReady=new Promise(r=>{TER.onload=()=>r(true);TER.onerror=()=>r(false)});TER.src='assets/terrain.png';
 const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"grass_flowers":[4,1],"grass_tall":[5,1],"dirt":[6,1],"path_fill":[7,1],"sand":[8,1],"snow":[9,1],"water":[10,4],"lava":[11,4],"flagstone":[12,1],"flagstone_b":[13,1],"cobble":[14,1],"plank_h":[15,1],"plank_v":[16,1],"wall_brick":[17,1],"wall_top":[18,1],"path_x":[19,1],"path_n":[20,1],"path_e":[21,1],"path_ne":[22,1],"path_s":[23,1],"path_ns":[24,1],"path_es":[25,1],"path_nes":[26,1],"path_w":[27,1],"path_nw":[28,1],"path_ew":[29,1],"path_new":[30,1],"path_sw":[31,1],"path_nsw":[32,1],"path_esw":[33,1],"path_nesw":[34,1],"shore_x":[35,2],"shore_n":[36,2],"shore_e":[37,2],"shore_ne":[38,2],"shore_s":[39,2],"shore_ns":[40,2],"shore_es":[41,2],"shore_nes":[42,2],"shore_w":[43,2],"shore_nw":[44,2],"shore_ew":[45,2],"shore_new":[46,2],"shore_sw":[47,2],"shore_nsw":[48,2],"shore_esw":[49,2],"shore_nesw":[50,2],"road_x":[51,1],"road_n":[52,1],"road_e":[53,1],"road_ne":[54,1],"road_s":[55,1],"road_ns":[56,1],"road_es":[57,1],"road_nes":[58,1],"road_w":[59,1],"road_nw":[60,1],"road_ew":[61,1],"road_new":[62,1],"road_sw":[63,1],"road_nsw":[64,1],"road_esw":[65,1],"road_nesw":[66,1],"tree":[67,1],"tree_autumn":[68,1],"pine":[69,1],"bush":[70,1],"rock":[71,1],"boulder":[72,1],"stump":[73,1],"fence_h":[74,1],"fence_v":[75,1],"sign":[76,1],"crate":[77,1],"barrel":[78,1],"mushroom":[79,1],"flower_bed":[80,1],"bones":[81,1],"slot":[82,1],"slot_hover":[83,1],"portal":[84,4],"keep":[85,1],"spawn_cave":[86,1]}
 ;
-function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
+function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,snap(x),snap(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
 /* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
 const SIZES={"assets/atlas.png": 26920, "assets/Cubic11-OFL.txt": 5364, "assets/atlas.json": 17791, "assets/cubic11.woff2": 400228, "assets/terrain.min.json": 1481, "assets/terrain.png": 5868, "assets/amb/birds.mp3": 23949, "assets/amb/fire.mp3": 43930, "assets/amb/river.mp3": 403338, "assets/amb/dungeon.mp3": 600525, "assets/music/boss2.mp3": 815221, "assets/music/victory.mp3": 454993, "assets/music/hub.mp3": 2999708, "assets/music/boss.mp3": 1223148, "assets/music/dungeon.mp3": 1859335, "assets/sfx/chest.mp3": 30765, "assets/sfx/unlock.mp3": 6957, "assets/sfx/whoosh.mp3": 30809, "assets/sfx/door_close.mp3": 8973, "assets/sfx/clash4.mp3": 30765, "assets/sfx/coin.mp3": 30765, "assets/sfx/confirm.mp3": 9104, "assets/sfx/metal1.mp3": 2866, "assets/sfx/heavy2.mp3": 7254, "assets/sfx/book_open.mp3": 2637, "assets/sfx/clash6.mp3": 30765, "assets/sfx/roll2.mp3": 6381, "assets/sfx/jump.mp3": 6314, "assets/sfx/heal.mp3": 22614, "assets/sfx/demon.mp3": 30765, "assets/sfx/metal2.mp3": 2239, "assets/sfx/hit2.mp3": 5687, "assets/sfx/beastdie.mp3": 17912, "assets/sfx/hurt.mp3": 30765, "assets/sfx/bstep2.mp3": 7568, "assets/sfx/latch.mp3": 3789, "assets/sfx/clash5.mp3": 30765, "assets/sfx/bell.mp3": 18539, "assets/sfx/stone1.mp3": 5374, "assets/sfx/block1.mp3": 4120, "assets/sfx/page2.mp3": 17912, "assets/sfx/book_close.mp3": 3501, "assets/sfx/explode.mp3": 12897, "assets/sfx/clash3.mp3": 30765, "assets/sfx/swallow.mp3": 4653, "assets/sfx/coins.mp3": 10989, "assets/sfx/stonedoor.mp3": 18853, "assets/sfx/thit1.mp3": 5687, "assets/sfx/swing1.mp3": 7821, "assets/sfx/hit1.mp3": 6000, "assets/sfx/bstep1.mp3": 8508, "assets/sfx/explode2.mp3": 31041, "assets/sfx/swing2.mp3": 7533, "assets/sfx/creak.mp3": 8685, "assets/sfx/roar1.mp3": 9449, "assets/sfx/Kenney-LICENSE.txt": 7048, "assets/sfx/clash2.mp3": 16031, "assets/sfx/thit2.mp3": 6627, "assets/sfx/grass1.mp3": 6000, "assets/sfx/clash1.mp3": 16345, "assets/sfx/heavy1.mp3": 8508, "assets/sfx/bottle.mp3": 4941, "assets/sfx/roll1.mp3": 8685, "assets/sfx/die.mp3": 8508, "assets/sfx/page1.mp3": 11329, "assets/sfx/levelup.mp3": 31047, "assets/sfx/portal.mp3": 7568, "assets/sfx/growl1.mp3": 12897, "assets/sfx/door_open.mp3": 11853, "assets/sfx/plate.mp3": 6627, "assets/sfx/pickup.mp3": 9104, "assets/sfx/block2.mp3": 2552, "assets/sfx/stone2.mp3": 4433, "assets/sfx/grass2.mp3": 4747, "assets/sfx/unsheathe.mp3": 30765, "assets/sfx/chop.mp3": 3789};
@@ -574,7 +576,7 @@ function makeLight(){
           tcx.moveTo(p[0],p[1]);tcx.lineTo(q[0],q[1]);tcx.lineTo(q[0]+(q[0]-lx0)/ql*FAR,q[1]+(q[1]-ly0)/ql*FAR);tcx.lineTo(p[0]+(p[0]-lx0)/pl*FAR,p[1]+(p[1]-ly0)/pl*FAR);tcx.closePath()}
         tcx.fill();tcx.stroke()}
       lx.globalAlpha=Math.min(1,a);lx.drawImage(tc,0,0,D,D,ox,oy,D,D);if(bloom>0)glow.push([t,ox,oy,Math.min(1,a*bloom)])},
-    apply(ctx){ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
+    apply(ctx,ox=0,oy=0){ctx.save();ctx.translate(ox,oy);ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
       ctx.globalCompositeOperation='lighter';for(const[t,x,y,a]of glow){ctx.globalAlpha=a;ctx.drawImage(t,x,y)}ctx.restore()},
     shadowsBegin(){sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.globalAlpha=1;sx.clearRect(0,0,W,H);sx.imageSmoothingEnabled=false},
     // n：精靈名；ter：是否為地形圖集；(fx,fy)：腳底的螢幕座標；(vx,vy)：每 1px 高度投影往哪裡延伸
@@ -582,8 +584,8 @@ function makeLight(){
       if(ter){const d=TERJ[n];if(!d)return;s0=0;s1=d[0]*16;w=h=16}else{const f=ATLAS.f[n];if(!f)return;[s0,s1,w,h]=f}
       if(Math.abs(vy)<0.12)vy=vy<0?-0.12:0.12;
       sx.setTransform(1,0,-vx,-vy,Math.round(fx),Math.round(fy));if(flip)sx.scale(-1,1);sx.globalAlpha=Math.min(1,a);sx.drawImage(img,s0,s1,w,h,-w*sc/2,-h*sc,w*sc,h*sc)},
-    shadowsEnd(ctx,rgb,alpha){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
+    shadowsEnd(ctx,rgb,alpha,ox=0,oy=0){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
+      ctx.save();ctx.translate(ox,oy);ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
 const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now;GFX.watch(this.v,now)}}};
@@ -1328,7 +1330,7 @@ function startDungeon(lid){
   document.body.appendChild(bg);
   const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
   const LT=makeLight(),vig=document.createElement('canvas');
-  const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
+  const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
   // 每關的環境光色：未清場較暗，清場後稍亮
   const AMB={d1:[[72,66,108],[116,108,146]],d2:[[56,84,68],[96,124,104]],d3:[[96,50,50],[140,86,82]]}[L.id]||[[78,70,112],[120,112,150]];
 
@@ -1677,7 +1679,7 @@ function startDungeon(lid){
     // 鏡頭
     if(run.fin){run.fin.t+=rdt;const k=run.fin.t/run.fin.dur;cam.z=Math.max(cam.z,1+0.38*Math.min(1,run.fin.t*5)*(k<0.75?1:Math.max(0,1-(k-0.75)*4)));if(run.fin.t>=run.fin.dur)run.fin=null}
     const focus=run.phase==='cine'&&boss?{x:boss.x,y:boss.y-24}:run.fin?{x:run.fin.x,y:run.fin.y}:{x:P.x,y:P.y-10};const cs=run.phase==='cine'?2.5:run.fin?10:7;
-    cam.x+=(focus.x-W/2-cam.x)*Math.min(1,rdt*cs);cam.y+=(focus.y-H/2-cam.y)*Math.min(1,rdt*cs);
+    const ck=1-Math.exp(-rdt*cs);cam.x+=(focus.x-W/2-cam.x)*ck;cam.y+=(focus.y-H/2-cam.y)*ck;
     if(run.phase==='cine'){run.cine-=rdt;if(run.cine<=0){run.phase='play';boss.active=true;AUDIO.music('boss',0.3);banner(L.boss.name,'','#e2484a',1.2)}return}
     if(run.phase==='won'){run.fade=Math.min(1,run.fade+rdt*1.2);return}
     if(run.phase==='dead'){run.deadT+=rdt;return}
@@ -1888,7 +1890,7 @@ function startDungeon(lid){
   function draw(){
     ctx.setTransform(view.S,0,0,view.S,0,0);ctx.imageSmoothingEnabled=false;
     const sx=shake>0?rnd(-1,1)*shake*12:0,sy=shake>0?rnd(-1,1)*shake*12:0;
-    const cx=Math.round(cam.x+sx),cy=Math.round(cam.y+sy);
+    PXS=view.S*cam.z;const cx=snap(P.x)-snap(P.x-cam.x-sx),cy=snap(P.y)-snap(P.y-cam.y-sy),icx=Math.floor(cx),icy=Math.floor(cy),fox=(icx-cx)*cam.z,foy=(icy-cy)*cam.z;
     ctx.fillStyle='#07050b';ctx.fillRect(0,0,W,H);
     ctx.save();
     if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
@@ -1925,14 +1927,14 @@ function startDungeon(lid){
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
     // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
     ctx.restore();ctx.save();
-    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
+    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];LT.shadowsBegin();
       const ents=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&!boss.dead&&boss.active)ents.push(boss);
       const entN=e=>{const isB=e.isBoss,moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');return fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9)};
       const shade=(n,x,y,flip,sc,ox,oy,R,a0)=>{const dx=x-ox,dy=y-oy,d=Math.hypot(dx,dy);if(d<4||d>R)return;const len=0.3+d/R*1.1,[sx_,sy_]=scr(x,y);LT.cast(n,false,sx_,sy_,flip,sc*z,dx/d*len,dy/d*len*0.75,a0*(1-d/R))};
       const torchNear=(x,y)=>{let b=null,bd=110;for(const t of pre.torches){const d=Math.hypot(t.x+8-x,t.y+8-y);if(d<bd){bd=d;b=t}}return b};
       for(const e of ents){if(e.air)continue;const n=entN(e),sc=e.isBoss?1.45:1;shade(n,e.x,e.y+1,e.face<0,sc,P.x,P.y-4,170,1);const tc=torchNear(e.x,e.y);if(tc)shade(n,e.x,e.y+1,e.face<0,sc,tc.x+8,tc.y+8,110,0.7)}
       const pa=P.act,pn=fr(hero+(P.moving?'_run':'_idle'),P.t,P.moving?11:6)||fr(hero+'_idle',P.t,6),tc=torchNear(P.x,P.y);if(tc&&!(pa&&pa.k==='roll'))shade(pn,P.x,P.y+1,P.face<0,1,tc.x+8,tc.y+8,110,0.8);
-      LT.shadowsEnd(ctx,[10,6,22],0.5)}
+      LT.shadowsEnd(ctx,[10,6,22],0.5,fox,foy)}
     ctx.restore();ctx.save();
     if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
     if(cam.z>1.001){ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-W/2,-H/2)}
@@ -1966,7 +1968,7 @@ function startDungeon(lid){
     ctx.restore();
 
     // 光影：環境色 × 光源（玩家提燈、火把、噴泉、法術、傳送門），再加泛光
-    const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];
+    const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];
     const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
     // 遮擋物：柱子＋不是正面牆的實心格（同一列相鄰的合併成一個矩形），正面牆保持被照亮
     const occAt=(x,y,r)=>occWorld(x,y,r).map(([a,b,c,d])=>{const[p,q]=scr(a,b),[u,v]=scr(c,d);return[p,q,u,v]});
@@ -1983,7 +1985,7 @@ function startDungeon(lid){
       glints.forEach(g=>add(g.x,g.y,56,[255,240,200],g.life/g.max,0.3));
       if(TUT)tut.runes.forEach(u=>add(u.x,u.y,30,u.on?[127,208,255]:[242,193,78],0.7,0.25));
       slashes.forEach(sl=>{if(sl.fire)add(sl.x,sl.y,48,[255,120,50],sl.life/sl.max,0.25)});
-      LT.apply(ctx);
+      LT.apply(ctx,fox,foy);
     }
     ctx.fillStyle='rgba(255,240,200,.25)';motes.forEach(m=>{m.p+=0.016;const x=(m.x-cx*0.3)%W,y=(m.y+Math.sin(m.p)*m.s-cy*0.3)%H;ctx.fillRect((x+W)%W,(y+H)%H,1,1)});
     ctx.imageSmoothingEnabled=true;ctx.drawImage(vig,0,0,W,H);ctx.imageSmoothingEnabled=false;
@@ -2123,7 +2125,7 @@ function startDungeon(lid){
 const HUB=(()=>{
   const T=16,MW=40,MH=26,TAU=Math.PI*2;let W=480,H=270;
   const LT=makeLight();
-  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h)}});
+  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1)}});
   const tx_=x=>x*T+8,ty_=y=>y*T+12;
   const ST=[
     {id:'settings',name:'篝火',x:tx_(16),y:ty_(13),npc:null,lines:['溫暖的火光…在這裡休息、調整設定。']},
@@ -2138,7 +2140,7 @@ const HUB=(()=>{
   ];
   const FAC={library:{x:tx_(14),y:ty_(20)},gym:{x:tx_(4),y:ty_(10)},forge:{x:tx_(19),y:ty_(10)},market:{x:tx_(33),y:ty_(16)},shrine:{x:tx_(25),y:ty_(12)}};
   const P={x:tx_(16),y:ty_(15),face:1,t:0,moving:false,hw:4,hh:2.5,stepT:0,tx:null,ty:null,auto:null,path:null,stuck:0,retried:false};
-  window.__hub={P,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
+  window.__hub={P,get cam(){return cam},view,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
   const cam={x:0,y:0};let near=null,lastNear=null,lineIdx=0,lineT=0,hintA=1,started=false;
   let embers=[],spray=[],flies=[],birdT=3,glints=[],leaves=[];
   const keys={},touch={on:false,id:null,ox:0,oy:0,mx:0,my:0};
@@ -2423,7 +2425,8 @@ const HUB=(()=>{
       const d=Math.hypot(dx,dy*1.3),tg=d<15?(dx>=0?1:-1)*(1-d/15)*1.7:0;c.vel+=(tg-c.bend)*70*dt-c.vel*8*dt;c.bend+=c.vel*dt;
       if(P.moving&&d<11&&Math.random()<0.12)leaves.push({x:c.x+4+Math.random()*8,y:c.y+6+Math.random()*6,vx:(dx>=0?1:-1)*rnd(8,22),vy:-rnd(10,24),life:rnd(0.4,0.8),c:pick(['#62b84f','#8fd06a','#4fa046'])})}
     leaves.forEach(l=>{l.x+=l.vx*dt;l.y+=l.vy*dt;l.vy+=40*dt;l.vx*=0.95;l.life-=dt});leaves=leaves.filter(l=>l.life>0);
-    cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*Math.min(1,dt*6);cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*Math.min(1,dt*6);
+    // 鏡頭：與幀率無關的指數平滑
+    const ck=1-Math.exp(-dt*7);cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*ck;cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*ck;
     // 環境音：瀑布／河流音量跟距離走；白天有鳥叫；營火劈啪
     const dW=Math.hypot(P.x-(WF.x0+1.5)*T,P.y-4*T);let dR=999;for(const w of waterTiles){const d=Math.hypot(P.x-w.x-8,P.y-w.y-8);if(d<dR)dR=d}
     AUDIO.ambient('river',Math.max(0.15*Math.max(0,1-dR/240),0.9*Math.max(0,1-dW/260)));
@@ -2479,7 +2482,7 @@ const HUB=(()=>{
   }
   function draw(){
     const S=view.S;ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
-    const t=P.t,cx=Math.round(cam.x),cy=Math.round(cam.y),DL=daylight();
+    PXS=view.S;const t=P.t,cx=snap(P.x)-snap(P.x-cam.x),cy=snap(P.y)-snap(P.y-cam.y),icx=Math.floor(cx),icy=Math.floor(cy),fox=icx-cx,foy=icy-cy,DL=daylight();
     ctx.fillStyle='#1d3a1a';ctx.fillRect(0,0,W,H);
     ctx.save();ctx.translate(-cx,-cy);
     ctx.drawImage(ground,0,0);drawWater(t);
@@ -2493,7 +2496,7 @@ const HUB=(()=>{
     under.forEach(f=>f(t));
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
     // 投影：白天跟著太陽，夜晚由篝火往外投
-    const SX=x=>x-cx,SY=y=>y-cy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
+    const SX=x=>x-icx,SY=y=>y-icy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
     const casters=[];props.forEach(p=>{if(!p.draw)casters.push([p.n,true,p.x,p.y+1,false,0])});
     ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
@@ -2503,7 +2506,7 @@ const HUB=(()=>{
     if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
     else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
       for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
-    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore()}
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA,fox,foy);ctx.restore()}
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -2549,7 +2552,7 @@ const HUB=(()=>{
     if(state&&state.camp&&state.camp.forge)LT.add(SX(FAC.forge.x),SY(FAC.forge.y-8),40,[255,110,60],0.7+fl,0.14);
     flies.forEach(f=>LT.add(SX(f.x),SY(f.y),12,[190,255,120],0.55*Math.min(1,f.life),0.5));
     decoLights.forEach(([x,y,r,c,a])=>LT.add(SX(x),SY(y),r,c,a*(0.4+0.6*Math.min(1,DL.night/0.5))+fl*0.5,0.12));
-    LT.apply(ctx);
+    LT.apply(ctx,fox,foy);
     // 夜晚：螢火蟲本體
     if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
     // 白天：斜射的光束與飄浮的花粉

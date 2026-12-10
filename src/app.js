@@ -5,20 +5,22 @@ const ATLAS=/*__ATLAS__*/;
 const IMG=new Image();
 const imgReady=new Promise(r=>{IMG.onload=()=>r(true);IMG.onerror=()=>r(false)});
 IMG.src='assets/atlas.png';
+/* 畫面像素對齊：畫布是邏輯像素×S 倍，位置對齊到 1/S 而不是整數邏輯像素，移動時每格只差 1 個實體像素，比較順 */
+let PXS=1;const snap=v=>Math.round(v*PXS)/PXS;
 function spr(ctx,n,x,y,flip,s=1){
   const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
-  if(flip){ctx.save();ctx.translate(Math.round(x)+w*s,Math.round(y));ctx.scale(-1,1);ctx.drawImage(IMG,sx,sy,w,h,0,0,w*s,h*s);ctx.restore()}
-  else ctx.drawImage(IMG,sx,sy,w,h,Math.round(x),Math.round(y),w*s,h*s);
+  if(flip){ctx.save();ctx.translate(snap(x)+w*s,snap(y));ctx.scale(-1,1);ctx.drawImage(IMG,sx,sy,w,h,0,0,w*s,h*s);ctx.restore()}
+  else ctx.drawImage(IMG,sx,sy,w,h,snap(x),snap(y),w*s,h*s);
 }
 function sprRot(ctx,n,x,y,ang,ox,oy,flipY){ // 以 (ox,oy) 為圖內支點旋轉
   const f=ATLAS.f[n];if(!f)return;const[sx,sy,w,h]=f;
-  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(ang);if(flipY)ctx.scale(1,-1);
+  ctx.save();ctx.translate(snap(x),snap(y));ctx.rotate(ang);if(flipY)ctx.scale(1,-1);
   ctx.drawImage(IMG,sx,sy,w,h,-ox,-oy,w,h);ctx.restore();
 }
 const TER=new Image();const terReady=new Promise(r=>{TER.onload=()=>r(true);TER.onerror=()=>r(false)});TER.src='assets/terrain.png';
 const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"grass_flowers":[4,1],"grass_tall":[5,1],"dirt":[6,1],"path_fill":[7,1],"sand":[8,1],"snow":[9,1],"water":[10,4],"lava":[11,4],"flagstone":[12,1],"flagstone_b":[13,1],"cobble":[14,1],"plank_h":[15,1],"plank_v":[16,1],"wall_brick":[17,1],"wall_top":[18,1],"path_x":[19,1],"path_n":[20,1],"path_e":[21,1],"path_ne":[22,1],"path_s":[23,1],"path_ns":[24,1],"path_es":[25,1],"path_nes":[26,1],"path_w":[27,1],"path_nw":[28,1],"path_ew":[29,1],"path_new":[30,1],"path_sw":[31,1],"path_nsw":[32,1],"path_esw":[33,1],"path_nesw":[34,1],"shore_x":[35,2],"shore_n":[36,2],"shore_e":[37,2],"shore_ne":[38,2],"shore_s":[39,2],"shore_ns":[40,2],"shore_es":[41,2],"shore_nes":[42,2],"shore_w":[43,2],"shore_nw":[44,2],"shore_ew":[45,2],"shore_new":[46,2],"shore_sw":[47,2],"shore_nsw":[48,2],"shore_esw":[49,2],"shore_nesw":[50,2],"road_x":[51,1],"road_n":[52,1],"road_e":[53,1],"road_ne":[54,1],"road_s":[55,1],"road_ns":[56,1],"road_es":[57,1],"road_nes":[58,1],"road_w":[59,1],"road_nw":[60,1],"road_ew":[61,1],"road_new":[62,1],"road_sw":[63,1],"road_nsw":[64,1],"road_esw":[65,1],"road_nesw":[66,1],"tree":[67,1],"tree_autumn":[68,1],"pine":[69,1],"bush":[70,1],"rock":[71,1],"boulder":[72,1],"stump":[73,1],"fence_h":[74,1],"fence_v":[75,1],"sign":[76,1],"crate":[77,1],"barrel":[78,1],"mushroom":[79,1],"flower_bed":[80,1],"bones":[81,1],"slot":[82,1],"slot_hover":[83,1],"portal":[84,4],"keep":[85,1],"spawn_cave":[86,1]}
 ;
-function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
+function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,snap(x),snap(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
 /* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
 const SIZES=/*__SIZES__*/;
@@ -69,7 +71,7 @@ function makeLight(){
           tcx.moveTo(p[0],p[1]);tcx.lineTo(q[0],q[1]);tcx.lineTo(q[0]+(q[0]-lx0)/ql*FAR,q[1]+(q[1]-ly0)/ql*FAR);tcx.lineTo(p[0]+(p[0]-lx0)/pl*FAR,p[1]+(p[1]-ly0)/pl*FAR);tcx.closePath()}
         tcx.fill();tcx.stroke()}
       lx.globalAlpha=Math.min(1,a);lx.drawImage(tc,0,0,D,D,ox,oy,D,D);if(bloom>0)glow.push([t,ox,oy,Math.min(1,a*bloom)])},
-    apply(ctx){ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
+    apply(ctx,ox=0,oy=0){ctx.save();ctx.translate(ox,oy);ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='multiply';ctx.drawImage(lm,0,0,W,H);
       ctx.globalCompositeOperation='lighter';for(const[t,x,y,a]of glow){ctx.globalAlpha=a;ctx.drawImage(t,x,y)}ctx.restore()},
     shadowsBegin(){sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.globalAlpha=1;sx.clearRect(0,0,W,H);sx.imageSmoothingEnabled=false},
     // n：精靈名；ter：是否為地形圖集；(fx,fy)：腳底的螢幕座標；(vx,vy)：每 1px 高度投影往哪裡延伸
@@ -77,8 +79,8 @@ function makeLight(){
       if(ter){const d=TERJ[n];if(!d)return;s0=0;s1=d[0]*16;w=h=16}else{const f=ATLAS.f[n];if(!f)return;[s0,s1,w,h]=f}
       if(Math.abs(vy)<0.12)vy=vy<0?-0.12:0.12;
       sx.setTransform(1,0,-vx,-vy,Math.round(fx),Math.round(fy));if(flip)sx.scale(-1,1);sx.globalAlpha=Math.min(1,a);sx.drawImage(img,s0,s1,w,h,-w*sc/2,-h*sc,w*sc,h*sc)},
-    shadowsEnd(ctx,rgb,alpha){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
+    shadowsEnd(ctx,rgb,alpha,ox=0,oy=0){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
+      ctx.save();ctx.translate(ox,oy);ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
 const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now;GFX.watch(this.v,now)}}};

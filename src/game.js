@@ -86,7 +86,7 @@ function startDungeon(lid){
   document.body.appendChild(bg);
   const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
   const LT=makeLight(),vig=document.createElement('canvas');
-  const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w,h);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
+  const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
   // 每關的環境光色：未清場較暗，清場後稍亮
   const AMB={d1:[[72,66,108],[116,108,146]],d2:[[56,84,68],[96,124,104]],d3:[[96,50,50],[140,86,82]]}[L.id]||[[78,70,112],[120,112,150]];
 
@@ -435,7 +435,7 @@ function startDungeon(lid){
     // 鏡頭
     if(run.fin){run.fin.t+=rdt;const k=run.fin.t/run.fin.dur;cam.z=Math.max(cam.z,1+0.38*Math.min(1,run.fin.t*5)*(k<0.75?1:Math.max(0,1-(k-0.75)*4)));if(run.fin.t>=run.fin.dur)run.fin=null}
     const focus=run.phase==='cine'&&boss?{x:boss.x,y:boss.y-24}:run.fin?{x:run.fin.x,y:run.fin.y}:{x:P.x,y:P.y-10};const cs=run.phase==='cine'?2.5:run.fin?10:7;
-    cam.x+=(focus.x-W/2-cam.x)*Math.min(1,rdt*cs);cam.y+=(focus.y-H/2-cam.y)*Math.min(1,rdt*cs);
+    const ck=1-Math.exp(-rdt*cs);cam.x+=(focus.x-W/2-cam.x)*ck;cam.y+=(focus.y-H/2-cam.y)*ck;
     if(run.phase==='cine'){run.cine-=rdt;if(run.cine<=0){run.phase='play';boss.active=true;AUDIO.music('boss',0.3);banner(L.boss.name,'','#e2484a',1.2)}return}
     if(run.phase==='won'){run.fade=Math.min(1,run.fade+rdt*1.2);return}
     if(run.phase==='dead'){run.deadT+=rdt;return}
@@ -646,7 +646,7 @@ function startDungeon(lid){
   function draw(){
     ctx.setTransform(view.S,0,0,view.S,0,0);ctx.imageSmoothingEnabled=false;
     const sx=shake>0?rnd(-1,1)*shake*12:0,sy=shake>0?rnd(-1,1)*shake*12:0;
-    const cx=Math.round(cam.x+sx),cy=Math.round(cam.y+sy);
+    PXS=view.S*cam.z;const cx=snap(P.x)-snap(P.x-cam.x-sx),cy=snap(P.y)-snap(P.y-cam.y-sy),icx=Math.floor(cx),icy=Math.floor(cy),fox=(icx-cx)*cam.z,foy=(icy-cy)*cam.z;
     ctx.fillStyle='#07050b';ctx.fillRect(0,0,W,H);
     ctx.save();
     if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
@@ -683,14 +683,14 @@ function startDungeon(lid){
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
     // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
     ctx.restore();ctx.save();
-    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
+    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];LT.shadowsBegin();
       const ents=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&!boss.dead&&boss.active)ents.push(boss);
       const entN=e=>{const isB=e.isBoss,moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');return fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9)};
       const shade=(n,x,y,flip,sc,ox,oy,R,a0)=>{const dx=x-ox,dy=y-oy,d=Math.hypot(dx,dy);if(d<4||d>R)return;const len=0.3+d/R*1.1,[sx_,sy_]=scr(x,y);LT.cast(n,false,sx_,sy_,flip,sc*z,dx/d*len,dy/d*len*0.75,a0*(1-d/R))};
       const torchNear=(x,y)=>{let b=null,bd=110;for(const t of pre.torches){const d=Math.hypot(t.x+8-x,t.y+8-y);if(d<bd){bd=d;b=t}}return b};
       for(const e of ents){if(e.air)continue;const n=entN(e),sc=e.isBoss?1.45:1;shade(n,e.x,e.y+1,e.face<0,sc,P.x,P.y-4,170,1);const tc=torchNear(e.x,e.y);if(tc)shade(n,e.x,e.y+1,e.face<0,sc,tc.x+8,tc.y+8,110,0.7)}
       const pa=P.act,pn=fr(hero+(P.moving?'_run':'_idle'),P.t,P.moving?11:6)||fr(hero+'_idle',P.t,6),tc=torchNear(P.x,P.y);if(tc&&!(pa&&pa.k==='roll'))shade(pn,P.x,P.y+1,P.face<0,1,tc.x+8,tc.y+8,110,0.8);
-      LT.shadowsEnd(ctx,[10,6,22],0.5)}
+      LT.shadowsEnd(ctx,[10,6,22],0.5,fox,foy)}
     ctx.restore();ctx.save();
     if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
     if(cam.z>1.001){ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-W/2,-H/2)}
@@ -724,7 +724,7 @@ function startDungeon(lid){
     ctx.restore();
 
     // 光影：環境色 × 光源（玩家提燈、火把、噴泉、法術、傳送門），再加泛光
-    const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];
+    const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];
     const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
     // 遮擋物：柱子＋不是正面牆的實心格（同一列相鄰的合併成一個矩形），正面牆保持被照亮
     const occAt=(x,y,r)=>occWorld(x,y,r).map(([a,b,c,d])=>{const[p,q]=scr(a,b),[u,v]=scr(c,d);return[p,q,u,v]});
@@ -741,7 +741,7 @@ function startDungeon(lid){
       glints.forEach(g=>add(g.x,g.y,56,[255,240,200],g.life/g.max,0.3));
       if(TUT)tut.runes.forEach(u=>add(u.x,u.y,30,u.on?[127,208,255]:[242,193,78],0.7,0.25));
       slashes.forEach(sl=>{if(sl.fire)add(sl.x,sl.y,48,[255,120,50],sl.life/sl.max,0.25)});
-      LT.apply(ctx);
+      LT.apply(ctx,fox,foy);
     }
     ctx.fillStyle='rgba(255,240,200,.25)';motes.forEach(m=>{m.p+=0.016;const x=(m.x-cx*0.3)%W,y=(m.y+Math.sin(m.p)*m.s-cy*0.3)%H;ctx.fillRect((x+W)%W,(y+H)%H,1,1)});
     ctx.imageSmoothingEnabled=true;ctx.drawImage(vig,0,0,W,H);ctx.imageSmoothingEnabled=false;
