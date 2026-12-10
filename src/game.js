@@ -119,6 +119,10 @@ function startDungeon(lid){
   const run={coins:0,kills:0,time:0,phase:'play',room:start,wave:0,cine:0,lockT:0,banner:null,fade:1,parries:0,ripostes:0,lb:0,flash:0,mapT:3,mapOn:false,hudA:1,hudT:0,snap:'',hint:TUT?0:(state.stats.runs||0)<=2?9:0,deadT:0};
   let glints=[],enemies=[],orbs=[],markers=[],coins=[],pickups=[],chests=[],parts=[],sparks=[],texts=[],rings=[],slashes=[],ghosts=[],queue=[],teles=[],fogs=[],waves=[],bombs=[];
   let boss=null,portal=null,shake=0,freeze=0,timeScale=1,slowT=0,done=false,raf,tokens=ASSIST?1:2;
+  /* ---------- 地牢氛圍：老鼠、蝙蝠、滴水、火星、霧 ---------- */
+  let rats=[],bats=[],drips=[],embersA=[];
+  function roomLife(r){rats=[];bats=[];if(!r||r.type==='boss')return;const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++){const side=Math.random()<0.5;rats.push({x:(side?r.x0:r.x1)*T+8,y:(r.y0+1+Math.random()*(r.y1-r.y0-1))*T+10,vx:0,vy:0,t:Math.random()*2,face:1,hide:0})}
+    if(L.id==='d1'||L.id==='d2')for(let i=0;i<2;i++)bats.push({cx:(r.x0+2+Math.random()*(r.x1-r.x0-4))*T,cy:(r.y0+1)*T+6,t:Math.random()*9,r:20+Math.random()*30})}
   const motes=[...Array(40)].map(()=>({x:Math.random()*W,y:Math.random()*H,s:rnd(4,12),p:Math.random()*6}));
   rooms.filter(r=>r.type==='chest').forEach(r=>chests.push({x:r.cx*T+8,y:r.cy*T+12,open:false,t:0,big:true}));
   AUDIO.music('dungeon');AUDIO.ambient('river',0);AUDIO.ambient('fire',0);AUDIO.ambient('dungeon',0.5,1);
@@ -189,6 +193,7 @@ function startDungeon(lid){
 
   /* ---------- 房間流程 ---------- */
   function enterRoom(r){
+    if(r!==run.room)roomLife(r);
     if(decRoom&&decRoom!==r)dcx.clearRect(0,0,dec.width,dec.height);decRoom=r;
     const first=!r.seen;run.room=r;r.seen=true;if(first)run.mapT=2.2;
     if(r.cleared)return;
@@ -430,6 +435,16 @@ function startDungeon(lid){
     ghosts.forEach(g=>g.life-=dt);ghosts=ghosts.filter(g=>g.life>0);
     glints.forEach(g=>g.life-=dt);glints=glints.filter(g=>g.life>0);
     P.trail.forEach(p=>p.life-=dt);P.trail=P.trail.filter(p=>p.life>0);
+    {const R=run.room;
+      for(const m of rats){m.t-=dt;const dx=m.x-P.x,dy=m.y-P.y,d=Math.hypot(dx,dy);if(d<40){m.vx=dx/d*70;m.vy=dy/d*40;m.t=0.6}else if(m.t<=0){m.t=1+Math.random()*2;if(Math.random()<0.5){m.vx=m.vy=0}else{m.vx=(Math.random()-0.5)*60;m.vy=(Math.random()-0.5)*30}}
+        const nx=m.x+m.vx*dt,ny=m.y+m.vy*dt;if(G.get(Math.floor(nx/T),Math.floor(ny/T))===1){m.x=nx;m.y=ny}else{m.vx*=-1;m.vy*=-1}if(Math.abs(m.vx)>1)m.face=m.vx>0?1:-1}
+      for(const b of bats)b.t+=dt;
+      if(R&&Math.random()<dt*1.6){const tx=R.x0+Math.random()*(R.x1-R.x0+1),ty=R.y0+0.5+Math.random()*(R.y1-R.y0);drips.push({x:tx*T,y0:(R.y0-1)*T+12,y1:ty*T,t:0})}
+      drips.forEach(d=>d.t+=dt);drips=drips.filter(d=>d.t<1.6);
+      if(L.id==='d3'&&R&&Math.random()<dt*14)embersA.push({x:(R.x0+Math.random()*(R.x1-R.x0+1))*T,y:(R.y1+1)*T,vx:(Math.random()-0.5)*8,vy:-14-Math.random()*20,l:2+Math.random()*2});
+      pre.lava.forEach(p=>{if(Math.random()<dt*0.08)embersA.push({x:p.x,y:p.y,vx:(Math.random()-0.5)*6,vy:-10-Math.random()*12,l:1.2})});
+      pre.braziers.forEach(b=>{if(Math.random()<dt*10)embersA.push({x:b.x+(Math.random()-0.5)*6,y:b.y-14,vx:(Math.random()-0.5)*10,vy:-20-Math.random()*20,l:0.8+Math.random()*0.6})});
+      embersA.forEach(e=>{e.x+=e.vx*dt+Math.sin(e.y*0.1)*dt*6;e.y+=e.vy*dt;e.l-=dt});embersA=embersA.filter(e=>e.l>0)}
     shake=Math.max(0,shake-rdt);
     queue.forEach(q=>q.t-=dt);const due=queue.filter(q=>q.t<=0);queue=queue.filter(q=>q.t>0);due.forEach(q=>q.fn());
     // 鏡頭
@@ -681,6 +696,18 @@ function startDungeon(lid){
     // 殘影
     ghosts.forEach(g=>{const[w,h]=sz(g.n);ctx.save();ctx.globalAlpha=g.life/(g.blue||g.gold?0.4:0.2)*0.5;if(g.blue||g.gold){ctx.globalCompositeOperation='lighter'}
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
+    // 氛圍：蠟燭、火盆、岩漿光、老鼠、滴水、蝙蝠、火星
+    {const tm=run.time;
+      pre.candles.forEach(c=>{for(let i=0;i<c.n;i++){const x=c.x-4+i*4,h=3+((i*7+c.x)%3);ctx.fillStyle='#e8e0c8';ctx.fillRect(x,c.y-h,2,h);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(x-1,c.y,4,1);
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=Math.sin(tm*11+i*2+c.x)>0.3?'#ffd27a':'#ff9a3a';ctx.fillRect(x,c.y-h-2-(Math.sin(tm*17+i)>0.7?1:0),2,2);ctx.restore()}});
+      pre.braziers.forEach(b=>{ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(b.x,b.y,7,2.5,0,0,TAU);ctx.fill();ctx.fillStyle='#3a3440';ctx.fillRect(b.x-1,b.y-9,2,9);ctx.fillRect(b.x-4,b.y-1,8,1);
+        ctx.fillStyle='#5a5060';ctx.fillRect(b.x-6,b.y-13,12,4);ctx.fillStyle='#7a7080';ctx.fillRect(b.x-6,b.y-13,12,1);
+        ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<6;i++){const fh=5+Math.sin(tm*13+i*1.7+b.x)*3;ctx.fillStyle=i%2?'rgba(255,120,40,.9)':'rgba(255,214,100,.9)';ctx.fillRect(b.x-5+i*2,b.y-13-fh,2,fh)}ctx.restore()});
+      if(pre.lava.length){ctx.save();ctx.globalCompositeOperation='lighter';pre.lava.forEach((p,i)=>{const a=0.25+0.2*Math.sin(tm*2+i);ctx.fillStyle=`rgba(255,110,40,${a})`;ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-1,5,3)});ctx.restore()}
+      for(const m of rats){const x=Math.round(m.x),y=Math.round(m.y),f=m.face,run_=Math.abs(m.vx)+Math.abs(m.vy)>2&&Math.sin(tm*30)>0?1:0;ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(x-3,y+1,7,1);
+        ctx.fillStyle='#5a5060';ctx.fillRect(x-3,y-2,6,3);ctx.fillRect(x+(f>0?3:-5),y-1,2,2);ctx.fillStyle='#ff8aa0';ctx.fillRect(x+(f>0?5:-6),y,1,1);ctx.fillRect(x-(f>0?5:-4),y-run_,3,1);ctx.fillStyle='#0a080d';ctx.fillRect(x+(f>0?4:-5),y-1,1,1)}
+      for(const d of drips){if(d.t<0.5){const k=d.t/0.5,y=d.y0+(d.y1-d.y0)*k*k;ctx.fillStyle='rgba(170,200,255,.8)';ctx.fillRect(Math.round(d.x),Math.round(y),1,2)}else{const q=(d.t-0.5)/1.1;ctx.strokeStyle=`rgba(170,200,255,${0.5*(1-q)})`;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(d.x,d.y1,1+q*7,0.5+q*2.5,0,0,TAU);ctx.stroke()}}
+      ctx.save();ctx.globalCompositeOperation='lighter';embersA.forEach(e=>{ctx.fillStyle=`rgba(255,${140+Math.round(80*Math.random())},60,${Math.min(1,e.l)})`;ctx.fillRect(Math.round(e.x),Math.round(e.y),1,1)});ctx.restore()}
     // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
     ctx.restore();ctx.save();
     if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];LT.shadowsBegin();
@@ -723,6 +750,7 @@ function startDungeon(lid){
       ptext(ctx,t.t,0,0,{size:t.big?22:11,align:'center',grad:t.big?['#ffffff',t.c]:null,c:t.c});ctx.restore()});ctx.globalAlpha=1;
     ctx.restore();
 
+    for(const b of bats){const x=Math.round(b.cx+Math.cos(b.t*1.3)*b.r),y=Math.round(b.cy+Math.sin(b.t*2.1)*8),w=Math.sin(b.t*18)>0?1:0;ctx.fillStyle='#1a1422';ctx.fillRect(x-1,y,3,2);ctx.fillRect(x-4,y-w,3,1);ctx.fillRect(x+2,y-w,3,1);ctx.fillStyle='#ff3b4b';ctx.fillRect(x,y,1,1)}
     // 光影：環境色 × 光源（玩家提燈、火把、噴泉、法術、傳送門），再加泛光
     const R=run.room,lit=R&&R.cleared,z=cam.z,scr=(x,y)=>[((x-icx)-W/2)*z+W/2,((y-icy)-H/2)*z+H/2];
     const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
@@ -739,11 +767,14 @@ function startDungeon(lid){
       if(boss&&boss.active&&!boss.dead)add(boss.x,boss.y-18,76,L.id==='d3'?[255,104,64]:L.id==='d2'?[130,220,120]:[200,170,255],0.45,0.08);
       bombs.forEach(b=>add(b.x,b.y,b.r+8,[255,70,48],0.35+0.2*Math.sin(run.time*12),0.15));
       glints.forEach(g=>add(g.x,g.y,56,[255,240,200],g.life/g.max,0.3));
+      pre.candles.forEach(c=>add(c.x,c.y-6,30,[255,190,100],0.55+0.08*Math.sin(run.time*9+c.x),0.18));pre.braziers.forEach(b=>add(b.x,b.y-16,74,[255,140,50],0.8+0.1*Math.sin(run.time*11+b.x),0.2));
+      for(let i=0;i<pre.lava.length;i+=2){const p=pre.lava[i];add(p.x,p.y,26,[255,90,30],0.45+0.15*Math.sin(run.time*2+i),0.1)}
       if(TUT)tut.runes.forEach(u=>add(u.x,u.y,30,u.on?[127,208,255]:[242,193,78],0.7,0.25));
       slashes.forEach(sl=>{if(sl.fire)add(sl.x,sl.y,48,[255,120,50],sl.life/sl.max,0.25)});
       LT.apply(ctx,fox,foy);
     }
     ctx.fillStyle='rgba(255,240,200,.25)';motes.forEach(m=>{m.p+=0.016;const x=(m.x-cx*0.3)%W,y=(m.y+Math.sin(m.p)*m.s-cy*0.3)%H;ctx.fillRect((x+W)%W,(y+H)%H,1,1)});
+    if(L.id==='d2'&&!GFX.low){ctx.save();for(let i=0;i<5;i++){const fx=((i*137+run.time*(6+i*2))%(W+160))-80,fy=H*0.35+i*H*0.14+Math.sin(run.time*0.4+i)*8;const g=ctx.createRadialGradient(fx,fy,0,fx,fy,90);g.addColorStop(0,'rgba(150,200,170,.09)');g.addColorStop(1,'rgba(150,200,170,0)');ctx.fillStyle=g;ctx.fillRect(fx-90,fy-90,180,180)}ctx.restore()}
     ctx.imageSmoothingEnabled=true;ctx.drawImage(vig,0,0,W,H);ctx.imageSmoothingEnabled=false;
     if(boss&&boss.rage&&!boss.dead){ctx.fillStyle=`rgba(226,72,74,${0.05+0.04*Math.sin(run.time*6)})`;ctx.fillRect(0,0,W,H)}
     const low=P.hp/S.hp<0.3&&run.phase==='play';if(P.hurtT>0||low){const a=low?0.25+0.2*Math.sin(run.time*7):P.hurtT;const g=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,W*0.6);g.addColorStop(0,'rgba(226,40,40,0)');g.addColorStop(1,`rgba(226,40,40,${a})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
