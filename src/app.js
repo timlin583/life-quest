@@ -20,12 +20,21 @@ const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"gra
 ;
 function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
+/* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
+const SIZES=/*__SIZES__*/;
+const GFX={low:false,views:new Set(),bad:0,warm:0,
+  refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
+    if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
+  settle(ms=3000){this.warm=performance.now()+ms;this.bad=0},
+  watch(v,now){if(this.low||!state||(state.settings.gfx||'auto')!=='auto'||now<this.warm||document.visibilityState!=='visible')return;
+    if(v<40)this.bad++;else this.bad=Math.max(0,this.bad-1);
+    if(this.bad>=8){state.settings.gfxAuto='low';save();this.refresh();toast('🎨 偵測到畫面不順，已自動切換為低畫質（篝火→設定可調整）')}}};
 function pixelView(cv,o){const v={W:0,H:0,S:1};
   const fit=()=>{const vw=innerWidth||960,vh=innerHeight||540,ar=vw/vh;let H=o.h,W=Math.round(H*ar);
     if(W<o.minW){W=o.minW;H=Math.round(W/ar)}if(W>o.maxW){W=o.maxW;H=Math.round(W/ar)}if(H>o.maxH){H=o.maxH;W=Math.round(H*ar)}
-    const S=Math.min(8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
+    const S=Math.min(GFX.low?2:8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
     if(cv.width!==W*S||cv.height!==H*S){cv.width=W*S;cv.height=H*S}v.W=W;v.H=H;v.S=S;o.onResize&&o.onResize(W,H)};
-  fit();addEventListener('resize',fit);v.fit=fit;v.dispose=()=>removeEventListener('resize',fit);return v}
+  fit();addEventListener('resize',fit);v.fit=fit;GFX.views.add(v);GFX.settle();v.dispose=()=>{removeEventListener('resize',fit);GFX.views.delete(v)};return v}
 const hex2rgb=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]};
 /* ================= 光影系統 =================
  * 光照圖：先鋪環境色，再疊加各光源（有序抖動＋色階的像素光圈），最後用 multiply 蓋在畫面上；
@@ -72,7 +81,7 @@ function makeLight(){
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
-const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now}}};
+const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now;GFX.watch(this.v,now)}}};
 /* 像素文字：8 方向 1px 描邊＋下方投影，可選漸層填色與字距 */
 function ptext(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11`;ctx.textAlign=o.align||'left';ctx.textBaseline='alphabetic';
   if(o.sp!=null)ctx.letterSpacing=o.sp+'px';x=Math.round(x);y=Math.round(y);const w=size>=22?2:1;
@@ -186,7 +195,7 @@ function migrate(s){
   if(!s.camp)s.camp={};
   if(!s.ach)s.ach={};
   if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
-  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true},s.settings||{});
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true,gfx:'auto'},s.settings||{});
   s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
   s.v=3;return s;
 }
@@ -404,7 +413,7 @@ function renderStats(){
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
-  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optVib').checked=st.vib!==false;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optGfx').value=st.gfx||'auto';GFX.refresh();$('optVib').checked=st.vib!==false;
   $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
@@ -557,7 +566,7 @@ function bindUI(){
   $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
-  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);bindSet('optVib','vib','change',el=>el.checked);
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);$('optGfx').addEventListener('change',e=>{state.settings.gfx=e.target.value;if(e.target.value==='auto')delete state.settings.gfxAuto;save();GFX.refresh();GFX.settle()});bindSet('optVib','vib','change',el=>el.checked);
   document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
   $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};
@@ -586,10 +595,27 @@ function bindUI(){
 }
 
 /* ---------- 啟動 ---------- */
+/* ---------- 載入畫面：先把圖、字型、音效、營地音樂載完，其他配樂進遊戲後在背景繼續載 ---------- */
+const TIPS=['💡 敵人閃白光「!」時按格擋＝完美彈反','💡 紅光「!!」擋不住，只能翻滾躲開','💡 完成現實任務才能拿到挑戰券','💡 專注修練 25 分鐘也能變強','💡 Boss 的平衡條滿了會倒地，趁機處決','💡 營地的時間跟現實時鐘同步','💡 篝火的設定可以調整畫質與音量'];
+function makeLoader(){const el=$('loader'),bar=el.querySelector('.ld-bar i'),pct=el.querySelector('.ld-pct'),tip=el.querySelector('.ld-tip'),hc=$('ldHero'),hx=hc.getContext('2d');
+  const need=['assets/atlas.png','assets/terrain.png','assets/cubic11.woff2','assets/music/hub.mp3'].concat(Object.keys(SIZES).filter(p=>/^assets\/(sfx|amb)\/.*\.mp3$/.test(p)));
+  const total=need.reduce((s,p)=>s+(SIZES[p]||0),0)||1;let got=0,shown=0,ti=0,raf,t0=performance.now();
+  tip.textContent=TIPS[Math.floor(Math.random()*TIPS.length)];const tipT=setInterval(()=>{tip.textContent=TIPS[(ti=(ti+1+Math.floor(Math.random()*3))%TIPS.length)]},3200);
+  const frame=now=>{shown+=(got/total-shown)*0.15;const p=Math.min(1,shown);bar.style.width=(Math.floor(p*24)/24*100)+'%';pct.textContent=Math.floor(p*100)+'%';
+    if(IMG.complete&&IMG.width){hx.imageSmoothingEnabled=false;hx.clearRect(0,0,64,64);const n=fr('knight_m_run',(now-t0)/1000,10);if(n){const[w,h]=sz(n);spr(hx,n,32-w*1.5,62-h*3,false,3)}}
+    raf=requestAnimationFrame(frame)};raf=requestAnimationFrame(frame);
+  return{need,add:n=>{got+=n},done(){got=total},finish(){cancelAnimationFrame(raf);clearInterval(tipT);el.classList.add('out');setTimeout(()=>el.remove(),450)},
+    ready(){return new Promise(res=>{const go=$('ldGo');el.querySelector('.ld-load').hidden=true;go.hidden=false;go.focus();const f=()=>{removeEventListener('keydown',k);res()};const k=e=>{if(e.key==='Enter'||e.key===' ')f()};go.onclick=f;addEventListener('keydown',k)})},
+    skip(){return new Promise(res=>{setTimeout(()=>{const s=$('ldSkip');if(s){s.hidden=false;s.onclick=()=>res()}},8000)})}}}
 (async function boot(){
   bindUI();
-  await imgReady;await terReady;
-  try{await document.fonts.load('16px Cubic11')}catch(e){}
+  const L=makeLoader();
+  const imgs=Promise.all([imgReady.then(()=>L.add(SIZES['assets/atlas.png']||0)),terReady.then(()=>L.add(SIZES['assets/terrain.png']||0)),
+    document.fonts.load('16px Cubic11').catch(()=>{}).then(()=>L.add(SIZES['assets/cubic11.woff2']||0))]);
+  const audio=AUDIO.preload(L.add);
+  await Promise.race([Promise.all([imgs,audio]),L.skip()]);await imgs;L.done();
+  await new Promise(r=>setTimeout(r,250));
+  await L.ready();AUDIO.unlock();L.finish();
   // 背景地磚
   const bgc=document.createElement('canvas');bgc.width=32;bgc.height=32;const bx=bgc.getContext('2d');
   spr(bx,'floor_1',0,0);spr(bx,'floor_2',16,0);spr(bx,'floor_1',0,16);spr(bx,'floor_3',16,16);

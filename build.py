@@ -1,7 +1,12 @@
 import json
 A=open('assets/atlas.json').read()
 css=open('src/app.css').read();body=open('src/body.html').read()
-app=open('src/app.js').read().replace('/*__ATLAS__*/',A);game=open('src/mapgen.js').read()+'\n'+open('src/game.js').read();audio=open('src/audio.js').read();hub=open('src/hub.js').read()
+import os
+SIZES={}
+for r,d,f in os.walk('assets'):
+  for n in f:
+    p=os.path.join(r,n).replace(os.sep,'/');SIZES[p]=os.path.getsize(p)
+app=open('src/app.js').read().replace('/*__ATLAS__*/',A).replace('/*__SIZES__*/',json.dumps(SIZES));game=open('src/mapgen.js').read()+'\n'+open('src/game.js').read();audio=open('src/audio.js').read();hub=open('src/hub.js').read()
 html=f'''<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>

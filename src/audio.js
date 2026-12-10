@@ -27,11 +27,22 @@ const AUDIO=(()=>{
     duck=ctx.createGain();musicBus=ctx.createGain();musicBus.connect(filter);filter.connect(duck);duck.connect(master);
     sfxBus=ctx.createGain();sfxBus.connect(master);ambBus=ctx.createGain();ambBus.connect(master);
     apply();
-    const names=new Set();for(const k in SFX)SFX[k].forEach(n=>names.add(n));
-    names.forEach(n=>fetch(`assets/sfx/${n}.mp3`).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>{buf[n]=b}).catch(()=>{}));
-    for(const k in AMB)fetch(AMB[k]).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>startAmb(k,b)).catch(()=>{});
-    for(const k in MUSIC)fetch(MUSIC[k]).then(r=>r.blob()).then(b=>{blobs[k]=URL.createObjectURL(b);if(want===k&&!cur&&unlocked){curName=null;music(k)}}).catch(()=>{});
   }
+  // 逐塊讀取，邊下載邊回報位元組數給載入畫面
+  async function grab(url,onBytes){const r=await fetch(url);if(!r.ok)throw new Error(url);
+    if(!r.body||!r.body.getReader){const b=await r.arrayBuffer();onBytes(b.byteLength);return b}
+    const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onBytes(value.length)}
+    const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer}
+  const setMusic=(k,ab)=>{blobs[k]=URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}));if(want===k&&!cur&&unlocked){curName=null;music(k)}};
+  // 必要素材（音效、環境音、營地音樂）載完才回傳；其他配樂在背景繼續下載
+  async function preload(onBytes=()=>{}){init();if(!ctx)return;
+    const names=new Set();for(const k in SFX)SFX[k].forEach(n=>names.add(n));
+    const dec=ab=>new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+    const jobs=[...names].map(n=>grab(`assets/sfx/${n}.mp3`,onBytes).then(dec).then(b=>{buf[n]=b}).catch(()=>{}));
+    for(const k in AMB)jobs.push(grab(AMB[k],onBytes).then(dec).then(b=>startAmb(k,b)).catch(()=>{}));
+    jobs.push(grab(MUSIC.hub,onBytes).then(ab=>setMusic('hub',ab)).catch(()=>{}));
+    await Promise.all(jobs);
+    for(const k in MUSIC)if(k!=='hub')grab(MUSIC[k],()=>{}).then(ab=>setMusic(k,ab)).catch(()=>{})}
   function apply(){if(!ctx)return;musicBus.gain.value=set.mute?0:set.music;sfxBus.gain.value=set.mute?0:set.sfx;ambBus.gain.value=set.mute?0:set.sfx*0.9}
   function unlock(){init();if(!ctx)return;if(ctx.state!=='running')ctx.resume();if(!unlocked){unlocked=true;if(want){curName=null;music(want)}}}
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
@@ -66,5 +77,5 @@ const AUDIO=(()=>{
     if(!ctx||!unlocked)return;const l=SFX[k];if(!l)return;const b=buf[l[Math.floor(Math.random()*l.length)]];if(!b)return;
     const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.playbackRate.value=rate*(0.92+Math.random()*0.16);g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();
   }
-  return{music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
+  return{preload,music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
 })();

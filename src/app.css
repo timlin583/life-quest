@@ -258,3 +258,24 @@ body.touch .fight canvas{cursor:default}
 
 .rotate-hint{top:auto;bottom:42%;animation:rhfade 5s forwards}
 @keyframes rhfade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+
+/* ===== 載入畫面 ===== */
+#loader{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:#0a080d;background-image:var(--floor);background-size:96px 96px;image-rendering:pixelated;transition:opacity .4s}
+#loader::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(10,8,13,.55),rgba(10,8,13,.95))}
+#loader.out{opacity:0;pointer-events:none}
+.ld-box{position:relative;width:min(420px,88vw);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+#ldHero{width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.ld-title{margin:0;font:36px/1 'Cubic11',monospace;letter-spacing:4px;color:#f2c14e;text-shadow:3px 3px 0 #5a2a1a,-1px -1px 0 #0a080d}
+.ld-sub{font:16px 'Cubic11',sans-serif;color:var(--muted);letter-spacing:2px;margin-bottom:8px}
+.ld-load{width:100%}
+.ld-bar{width:100%;height:20px;background:#1a1622;box-shadow:0 0 0 3px #4a3f58,0 0 0 6px #0a080d;padding:3px;box-sizing:border-box}
+.ld-bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#f2c14e 0 calc(100%/24*1 - 3px),transparent 0 calc(100%/24*1));background-size:calc(min(420px,88vw) - 6px) 100%;transition:width .12s steps(1)}
+.ld-row{display:flex;justify-content:space-between;margin-top:10px;font:14px 'Cubic11',sans-serif;color:#d8cfe0}
+.ld-pct{color:#f2c14e}
+.ld-tip{min-height:20px;font-size:14px;color:#bfb4cc}
+#ldGo{animation:ldpulse 1.2s ease-in-out infinite;font-size:18px;padding:12px 28px}
+@keyframes ldpulse{50%{transform:scale(1.05);box-shadow:0 0 18px rgba(242,193,78,.5)}}
+.row-set{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.row-set select{background:#1a1622;color:var(--text);border:2px solid var(--edge);padding:6px 8px;font:inherit}
+
+#loader [hidden]{display:none!important}

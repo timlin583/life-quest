@@ -340,7 +340,7 @@ const HUB=(()=>{
   function reflect(img,sx,sy,w,h,fx,fy,flip,t,a=0.32){ctx.save();ctx.globalAlpha=a;ctx.translate(Math.round(fx),0);if(flip)ctx.scale(-1,1);
     for(let j=0;j<h;j++){const dx=Math.round(Math.sin(t*2.4+(fy+j)*0.38)*(0.6+j*0.04));ctx.drawImage(img,sx,sy+h-1-j,w,1,-w/2+dx,Math.round(fy)+j+1,w,1)}ctx.restore()}
   const nearWater=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);for(let dy=0;dy<=3;dy++)for(let dx=-1;dx<=1;dx++)if(at(tx+dx,ty+dy)==='w')return true;return false};
-  function drawReflections(t,heroN){if(!waterClip)return;ctx.save();ctx.clip(waterClip);
+  function drawReflections(t,heroN){if(!waterClip||GFX.low)return;ctx.save();ctx.clip(waterClip);
     // 瀑布倒映在水潭裡：往下延伸、往上流動的亮紋
     const x0=WF.x0*T,x1=(WF.x1+1)*T,y0=(WF.y1+1)*T;const g=ctx.createLinearGradient(0,y0,0,y0+44);g.addColorStop(0,'rgba(210,238,255,.5)');g.addColorStop(1,'rgba(200,232,255,0)');ctx.fillStyle=g;ctx.fillRect(x0-2,y0,x1-x0+4,44);
     for(let i=0;i<14;i++){const sx=x0+((i*7.3)%(x1-x0)),len=6+(i%4)*4,sy=y0+44-((t*60+i*29)%(44+len));ctx.fillStyle=`rgba(255,255,255,${0.4*(1-(sy-y0)/44)})`;ctx.fillRect(Math.round(sx+Math.sin(t*3+i)),Math.round(sy),1,len)}
@@ -381,12 +381,12 @@ const HUB=(()=>{
     ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
     [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
-    LT.shadowsBegin();let shA=0;
+    LT.shadowsBegin();let shA=0;if(!GFX.low){
     const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80;
     if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
     else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
       for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
-    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore();
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore()}
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -405,7 +405,7 @@ const HUB=(()=>{
     // 洞口火把
     [5,9].forEach(tx=>list.push({y:4*T,d:()=>{const x=tx*T+8,y=3*T+12;ctx.fillStyle='#3a2414';ctx.fillRect(x-1,y-8,2,10);ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const fh=4+Math.sin(t*12+i*2+tx)*2;ctx.fillStyle=i%2?'rgba(255,140,40,.9)':'rgba(255,220,100,.85)';ctx.fillRect(x-2+i,y-8-fh,1,fh)}ctx.restore()}}));
     list.push({y:P.y,d:()=>{shadow(P.x,P.y);const hero=state?state.char.hero:'knight_m',n=fr(hero+(P.moving?'_run':'_idle'),t,P.moving?10:6),[w,h]=sz(n);spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0)}});
-    for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
+    if(!GFX.low)for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
     list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
     leaves.forEach(l=>{ctx.fillStyle=l.c;ctx.globalAlpha=Math.min(1,l.life*2);ctx.fillRect(Math.round(l.x),Math.round(l.y),1,1)});ctx.globalAlpha=1;
     // 水花、火星
@@ -418,7 +418,7 @@ const HUB=(()=>{
     if(P.tx!=null){ctx.strokeStyle='rgba(255,230,120,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(P.tx,P.ty,5,2.5,0,0,TAU);ctx.stroke()}
     ctx.restore();
     // 雲影（白天緩緩飄過地面）
-    if(DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
+    if(!GFX.low&&DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
       ctx.save();ctx.translate(x,y);ctx.scale(1.6,0.8);const g=ctx.createRadialGradient(0,0,0,0,0,70);g.addColorStop(0,'rgba(20,28,64,.15)');g.addColorStop(1,'rgba(20,28,64,0)');ctx.fillStyle=g;ctx.fillRect(-70,-70,140,140);ctx.restore()}}
     // 光照圖：環境色 × 各光源
     const fl=Math.sin(t*7)*0.06+Math.sin(t*13.3)*0.04;
@@ -436,7 +436,7 @@ const HUB=(()=>{
     // 夜晚：螢火蟲本體
     if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
     // 白天：斜射的光束與飄浮的花粉
-    if(DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
+    if(!GFX.low&&DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
       for(let i=0;i<5;i++){const x0=((i*173+t*3)%(W+300))-150,w=12+(i%3)*10,a=(DL.warm?0.075:0.045)*(0.65+0.35*Math.sin(t*0.5+i*2));
         const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;
         ctx.beginPath();ctx.moveTo(x0,0);ctx.lineTo(x0+w,0);ctx.lineTo(x0+w+dir*H*0.55,H);ctx.lineTo(x0+dir*H*0.55,H);ctx.closePath();ctx.fill()}

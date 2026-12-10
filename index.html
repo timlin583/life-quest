@@ -268,16 +268,44 @@ body.touch .fight canvas{cursor:default}
 .rotate-hint{top:auto;bottom:42%;animation:rhfade 5s forwards}
 @keyframes rhfade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
 
+/* ===== 載入畫面 ===== */
+#loader{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:#0a080d;background-image:var(--floor);background-size:96px 96px;image-rendering:pixelated;transition:opacity .4s}
+#loader::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(10,8,13,.55),rgba(10,8,13,.95))}
+#loader.out{opacity:0;pointer-events:none}
+.ld-box{position:relative;width:min(420px,88vw);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+#ldHero{width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.ld-title{margin:0;font:36px/1 'Cubic11',monospace;letter-spacing:4px;color:#f2c14e;text-shadow:3px 3px 0 #5a2a1a,-1px -1px 0 #0a080d}
+.ld-sub{font:16px 'Cubic11',sans-serif;color:var(--muted);letter-spacing:2px;margin-bottom:8px}
+.ld-load{width:100%}
+.ld-bar{width:100%;height:20px;background:#1a1622;box-shadow:0 0 0 3px #4a3f58,0 0 0 6px #0a080d;padding:3px;box-sizing:border-box}
+.ld-bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#f2c14e 0 calc(100%/24*1 - 3px),transparent 0 calc(100%/24*1));background-size:calc(min(420px,88vw) - 6px) 100%;transition:width .12s steps(1)}
+.ld-row{display:flex;justify-content:space-between;margin-top:10px;font:14px 'Cubic11',sans-serif;color:#d8cfe0}
+.ld-pct{color:#f2c14e}
+.ld-tip{min-height:20px;font-size:14px;color:#bfb4cc}
+#ldGo{animation:ldpulse 1.2s ease-in-out infinite;font-size:18px;padding:12px 28px}
+@keyframes ldpulse{50%{transform:scale(1.05);box-shadow:0 0 18px rgba(242,193,78,.5)}}
+.row-set{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.row-set select{background:#1a1622;color:var(--text);border:2px solid var(--edge);padding:6px 8px;font:inherit}
+
+#loader [hidden]{display:none!important}
+
 </style>
 </head>
 <body>
+<div id="loader"><div class="ld-box">
+  <canvas id="ldHero" width="64" height="64"></canvas>
+  <h1 class="ld-title">LIFE QUEST</h1><div class="ld-sub">像素生活養成器</div>
+  <div class="ld-load"><div class="ld-bar"><i></i></div><div class="ld-row"><span class="ld-txt">正在準備冒險…</span><span class="ld-pct">0%</span></div></div>
+  <button id="ldGo" class="btn big" hidden>▶ 開始冒險</button>
+  <div class="ld-tip"></div>
+  <button id="ldSkip" class="btn sm ghost" hidden>網路有點慢？先進去，邊玩邊載入</button>
+</div></div>
 <div id="hubWrap">
   <canvas id="hub" class="pix" width="480" height="270"></canvas>
   <div id="hubTop">
     <button class="hbtn" id="fsBtn" title="全螢幕" hidden>⛶</button>
     <button class="hbtn" id="muteBtn" title="靜音">🔊</button>
   </div>
-  <div id="startHint">點一下畫面開始（啟用音樂）</div>
 </div>
 
 <div id="sheetBg" class="hidden">
@@ -368,6 +396,7 @@ body.touch .fight canvas{cursor:default}
         <div class="row"><h3>戰鬥輔助</h3>
           <label class="chk"><input type="checkbox" id="optAssist"> 輔助模式（彈反判定放寬到 0.25 秒、敵人出招變慢）</label>
           <label class="chk"><input type="checkbox" id="optSlow"> 慢動作演出</label>
+          <label class="row-set">🎨 畫質 <select id="optGfx"><option value="auto">自動（依流暢度）</option><option value="high">高（光影、陰影、倒影全開）</option><option value="low">低（關閉陰影、倒影、草叢，降低解析度）</option></select> <small class="muted" id="gfxNow"></small></label>
           <label class="chk"><input type="checkbox" id="optFlash"> 閃光效果</label>
           <label class="chk"><input type="checkbox" id="optFps"> 顯示 FPS（畫面更新率）</label>
           <label class="chk"><input type="checkbox" id="optVib"> 手機震動回饋</label>
@@ -419,11 +448,22 @@ const AUDIO=(()=>{
     duck=ctx.createGain();musicBus=ctx.createGain();musicBus.connect(filter);filter.connect(duck);duck.connect(master);
     sfxBus=ctx.createGain();sfxBus.connect(master);ambBus=ctx.createGain();ambBus.connect(master);
     apply();
-    const names=new Set();for(const k in SFX)SFX[k].forEach(n=>names.add(n));
-    names.forEach(n=>fetch(`assets/sfx/${n}.mp3`).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>{buf[n]=b}).catch(()=>{}));
-    for(const k in AMB)fetch(AMB[k]).then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>startAmb(k,b)).catch(()=>{});
-    for(const k in MUSIC)fetch(MUSIC[k]).then(r=>r.blob()).then(b=>{blobs[k]=URL.createObjectURL(b);if(want===k&&!cur&&unlocked){curName=null;music(k)}}).catch(()=>{});
   }
+  // 逐塊讀取，邊下載邊回報位元組數給載入畫面
+  async function grab(url,onBytes){const r=await fetch(url);if(!r.ok)throw new Error(url);
+    if(!r.body||!r.body.getReader){const b=await r.arrayBuffer();onBytes(b.byteLength);return b}
+    const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onBytes(value.length)}
+    const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out.buffer}
+  const setMusic=(k,ab)=>{blobs[k]=URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}));if(want===k&&!cur&&unlocked){curName=null;music(k)}};
+  // 必要素材（音效、環境音、營地音樂）載完才回傳；其他配樂在背景繼續下載
+  async function preload(onBytes=()=>{}){init();if(!ctx)return;
+    const names=new Set();for(const k in SFX)SFX[k].forEach(n=>names.add(n));
+    const dec=ab=>new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+    const jobs=[...names].map(n=>grab(`assets/sfx/${n}.mp3`,onBytes).then(dec).then(b=>{buf[n]=b}).catch(()=>{}));
+    for(const k in AMB)jobs.push(grab(AMB[k],onBytes).then(dec).then(b=>startAmb(k,b)).catch(()=>{}));
+    jobs.push(grab(MUSIC.hub,onBytes).then(ab=>setMusic('hub',ab)).catch(()=>{}));
+    await Promise.all(jobs);
+    for(const k in MUSIC)if(k!=='hub')grab(MUSIC[k],()=>{}).then(ab=>setMusic(k,ab)).catch(()=>{})}
   function apply(){if(!ctx)return;musicBus.gain.value=set.mute?0:set.music;sfxBus.gain.value=set.mute?0:set.sfx;ambBus.gain.value=set.mute?0:set.sfx*0.9}
   function unlock(){init();if(!ctx)return;if(ctx.state!=='running')ctx.resume();if(!unlocked){unlocked=true;if(want){curName=null;music(want)}}}
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
@@ -458,7 +498,7 @@ const AUDIO=(()=>{
     if(!ctx||!unlocked)return;const l=SFX[k];if(!l)return;const b=buf[l[Math.floor(Math.random()*l.length)]];if(!b)return;
     const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.playbackRate.value=rate*(0.92+Math.random()*0.16);g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();
   }
-  return{music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
+  return{preload,music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
 })();
 
 </script>
@@ -485,12 +525,21 @@ const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"gra
 ;
 function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,Math.round(x),Math.round(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
+/* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
+const SIZES={"assets/atlas.png": 26920, "assets/Cubic11-OFL.txt": 5364, "assets/atlas.json": 17791, "assets/cubic11.woff2": 400228, "assets/terrain.min.json": 1481, "assets/terrain.png": 5868, "assets/amb/birds.mp3": 23949, "assets/amb/fire.mp3": 43930, "assets/amb/river.mp3": 403338, "assets/amb/dungeon.mp3": 600525, "assets/music/boss2.mp3": 815221, "assets/music/victory.mp3": 454993, "assets/music/hub.mp3": 2999708, "assets/music/boss.mp3": 1223148, "assets/music/dungeon.mp3": 1859335, "assets/sfx/chest.mp3": 30765, "assets/sfx/unlock.mp3": 6957, "assets/sfx/whoosh.mp3": 30809, "assets/sfx/door_close.mp3": 8973, "assets/sfx/clash4.mp3": 30765, "assets/sfx/coin.mp3": 30765, "assets/sfx/confirm.mp3": 9104, "assets/sfx/metal1.mp3": 2866, "assets/sfx/heavy2.mp3": 7254, "assets/sfx/book_open.mp3": 2637, "assets/sfx/clash6.mp3": 30765, "assets/sfx/roll2.mp3": 6381, "assets/sfx/jump.mp3": 6314, "assets/sfx/heal.mp3": 22614, "assets/sfx/demon.mp3": 30765, "assets/sfx/metal2.mp3": 2239, "assets/sfx/hit2.mp3": 5687, "assets/sfx/beastdie.mp3": 17912, "assets/sfx/hurt.mp3": 30765, "assets/sfx/bstep2.mp3": 7568, "assets/sfx/latch.mp3": 3789, "assets/sfx/clash5.mp3": 30765, "assets/sfx/bell.mp3": 18539, "assets/sfx/stone1.mp3": 5374, "assets/sfx/block1.mp3": 4120, "assets/sfx/page2.mp3": 17912, "assets/sfx/book_close.mp3": 3501, "assets/sfx/explode.mp3": 12897, "assets/sfx/clash3.mp3": 30765, "assets/sfx/swallow.mp3": 4653, "assets/sfx/coins.mp3": 10989, "assets/sfx/stonedoor.mp3": 18853, "assets/sfx/thit1.mp3": 5687, "assets/sfx/swing1.mp3": 7821, "assets/sfx/hit1.mp3": 6000, "assets/sfx/bstep1.mp3": 8508, "assets/sfx/explode2.mp3": 31041, "assets/sfx/swing2.mp3": 7533, "assets/sfx/creak.mp3": 8685, "assets/sfx/roar1.mp3": 9449, "assets/sfx/Kenney-LICENSE.txt": 7048, "assets/sfx/clash2.mp3": 16031, "assets/sfx/thit2.mp3": 6627, "assets/sfx/grass1.mp3": 6000, "assets/sfx/clash1.mp3": 16345, "assets/sfx/heavy1.mp3": 8508, "assets/sfx/bottle.mp3": 4941, "assets/sfx/roll1.mp3": 8685, "assets/sfx/die.mp3": 8508, "assets/sfx/page1.mp3": 11329, "assets/sfx/levelup.mp3": 31047, "assets/sfx/portal.mp3": 7568, "assets/sfx/growl1.mp3": 12897, "assets/sfx/door_open.mp3": 11853, "assets/sfx/plate.mp3": 6627, "assets/sfx/pickup.mp3": 9104, "assets/sfx/block2.mp3": 2552, "assets/sfx/stone2.mp3": 4433, "assets/sfx/grass2.mp3": 4747, "assets/sfx/unsheathe.mp3": 30765, "assets/sfx/chop.mp3": 3789};
+const GFX={low:false,views:new Set(),bad:0,warm:0,
+  refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
+    if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
+  settle(ms=3000){this.warm=performance.now()+ms;this.bad=0},
+  watch(v,now){if(this.low||!state||(state.settings.gfx||'auto')!=='auto'||now<this.warm||document.visibilityState!=='visible')return;
+    if(v<40)this.bad++;else this.bad=Math.max(0,this.bad-1);
+    if(this.bad>=8){state.settings.gfxAuto='low';save();this.refresh();toast('🎨 偵測到畫面不順，已自動切換為低畫質（篝火→設定可調整）')}}};
 function pixelView(cv,o){const v={W:0,H:0,S:1};
   const fit=()=>{const vw=innerWidth||960,vh=innerHeight||540,ar=vw/vh;let H=o.h,W=Math.round(H*ar);
     if(W<o.minW){W=o.minW;H=Math.round(W/ar)}if(W>o.maxW){W=o.maxW;H=Math.round(W/ar)}if(H>o.maxH){H=o.maxH;W=Math.round(H*ar)}
-    const S=Math.min(8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
+    const S=Math.min(GFX.low?2:8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
     if(cv.width!==W*S||cv.height!==H*S){cv.width=W*S;cv.height=H*S}v.W=W;v.H=H;v.S=S;o.onResize&&o.onResize(W,H)};
-  fit();addEventListener('resize',fit);v.fit=fit;v.dispose=()=>removeEventListener('resize',fit);return v}
+  fit();addEventListener('resize',fit);v.fit=fit;GFX.views.add(v);GFX.settle();v.dispose=()=>{removeEventListener('resize',fit);GFX.views.delete(v)};return v}
 const hex2rgb=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]};
 /* ================= 光影系統 =================
  * 光照圖：先鋪環境色，再疊加各光源（有序抖動＋色階的像素光圈），最後用 multiply 蓋在畫面上；
@@ -537,7 +586,7 @@ function makeLight(){
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
-const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now}}};
+const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now;GFX.watch(this.v,now)}}};
 /* 像素文字：8 方向 1px 描邊＋下方投影，可選漸層填色與字距 */
 function ptext(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11`;ctx.textAlign=o.align||'left';ctx.textBaseline='alphabetic';
   if(o.sp!=null)ctx.letterSpacing=o.sp+'px';x=Math.round(x);y=Math.round(y);const w=size>=22?2:1;
@@ -651,7 +700,7 @@ function migrate(s){
   if(!s.camp)s.camp={};
   if(!s.ach)s.ach={};
   if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
-  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true},s.settings||{});
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true,gfx:'auto'},s.settings||{});
   s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
   s.v=3;return s;
 }
@@ -869,7 +918,7 @@ function renderStats(){
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
-  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optVib').checked=st.vib!==false;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optGfx').value=st.gfx||'auto';GFX.refresh();$('optVib').checked=st.vib!==false;
   $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
@@ -1022,7 +1071,7 @@ function bindUI(){
   $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
-  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);bindSet('optVib','vib','change',el=>el.checked);
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);$('optGfx').addEventListener('change',e=>{state.settings.gfx=e.target.value;if(e.target.value==='auto')delete state.settings.gfxAuto;save();GFX.refresh();GFX.settle()});bindSet('optVib','vib','change',el=>el.checked);
   document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
   $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};
@@ -1051,10 +1100,27 @@ function bindUI(){
 }
 
 /* ---------- 啟動 ---------- */
+/* ---------- 載入畫面：先把圖、字型、音效、營地音樂載完，其他配樂進遊戲後在背景繼續載 ---------- */
+const TIPS=['💡 敵人閃白光「!」時按格擋＝完美彈反','💡 紅光「!!」擋不住，只能翻滾躲開','💡 完成現實任務才能拿到挑戰券','💡 專注修練 25 分鐘也能變強','💡 Boss 的平衡條滿了會倒地，趁機處決','💡 營地的時間跟現實時鐘同步','💡 篝火的設定可以調整畫質與音量'];
+function makeLoader(){const el=$('loader'),bar=el.querySelector('.ld-bar i'),pct=el.querySelector('.ld-pct'),tip=el.querySelector('.ld-tip'),hc=$('ldHero'),hx=hc.getContext('2d');
+  const need=['assets/atlas.png','assets/terrain.png','assets/cubic11.woff2','assets/music/hub.mp3'].concat(Object.keys(SIZES).filter(p=>/^assets\/(sfx|amb)\/.*\.mp3$/.test(p)));
+  const total=need.reduce((s,p)=>s+(SIZES[p]||0),0)||1;let got=0,shown=0,ti=0,raf,t0=performance.now();
+  tip.textContent=TIPS[Math.floor(Math.random()*TIPS.length)];const tipT=setInterval(()=>{tip.textContent=TIPS[(ti=(ti+1+Math.floor(Math.random()*3))%TIPS.length)]},3200);
+  const frame=now=>{shown+=(got/total-shown)*0.15;const p=Math.min(1,shown);bar.style.width=(Math.floor(p*24)/24*100)+'%';pct.textContent=Math.floor(p*100)+'%';
+    if(IMG.complete&&IMG.width){hx.imageSmoothingEnabled=false;hx.clearRect(0,0,64,64);const n=fr('knight_m_run',(now-t0)/1000,10);if(n){const[w,h]=sz(n);spr(hx,n,32-w*1.5,62-h*3,false,3)}}
+    raf=requestAnimationFrame(frame)};raf=requestAnimationFrame(frame);
+  return{need,add:n=>{got+=n},done(){got=total},finish(){cancelAnimationFrame(raf);clearInterval(tipT);el.classList.add('out');setTimeout(()=>el.remove(),450)},
+    ready(){return new Promise(res=>{const go=$('ldGo');el.querySelector('.ld-load').hidden=true;go.hidden=false;go.focus();const f=()=>{removeEventListener('keydown',k);res()};const k=e=>{if(e.key==='Enter'||e.key===' ')f()};go.onclick=f;addEventListener('keydown',k)})},
+    skip(){return new Promise(res=>{setTimeout(()=>{const s=$('ldSkip');if(s){s.hidden=false;s.onclick=()=>res()}},8000)})}}}
 (async function boot(){
   bindUI();
-  await imgReady;await terReady;
-  try{await document.fonts.load('16px Cubic11')}catch(e){}
+  const L=makeLoader();
+  const imgs=Promise.all([imgReady.then(()=>L.add(SIZES['assets/atlas.png']||0)),terReady.then(()=>L.add(SIZES['assets/terrain.png']||0)),
+    document.fonts.load('16px Cubic11').catch(()=>{}).then(()=>L.add(SIZES['assets/cubic11.woff2']||0))]);
+  const audio=AUDIO.preload(L.add);
+  await Promise.race([Promise.all([imgs,audio]),L.skip()]);await imgs;L.done();
+  await new Promise(r=>setTimeout(r,250));
+  await L.ready();AUDIO.unlock();L.finish();
   // 背景地磚
   const bgc=document.createElement('canvas');bgc.width=32;bgc.height=32;const bx=bgc.getContext('2d');
   spr(bx,'floor_1',0,0);spr(bx,'floor_2',16,0);spr(bx,'floor_1',0,16);spr(bx,'floor_3',16,16);
@@ -1859,7 +1925,7 @@ function startDungeon(lid){
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
     // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
     ctx.restore();ctx.save();
-    {const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
+    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
       const ents=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&!boss.dead&&boss.active)ents.push(boss);
       const entN=e=>{const isB=e.isBoss,moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');return fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9)};
       const shade=(n,x,y,flip,sc,ox,oy,R,a0)=>{const dx=x-ox,dy=y-oy,d=Math.hypot(dx,dy);if(d<4||d>R)return;const len=0.3+d/R*1.1,[sx_,sy_]=scr(x,y);LT.cast(n,false,sx_,sy_,flip,sc*z,dx/d*len,dy/d*len*0.75,a0*(1-d/R))};
@@ -1904,7 +1970,7 @@ function startDungeon(lid){
     const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
     // 遮擋物：柱子＋不是正面牆的實心格（同一列相鄰的合併成一個矩形），正面牆保持被照亮
     const occAt=(x,y,r)=>occWorld(x,y,r).map(([a,b,c,d])=>{const[p,q]=scr(a,b),[u,v]=scr(c,d);return[p,q,u,v]});
-    const addO=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.addOcc(px,py,r*z,rgb,a,bl,occAt(x,y,r))};
+    const addO=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);if(GFX.low)LT.add(px,py,r*z,rgb,a,bl);else LT.addOcc(px,py,r*z,rgb,a,bl,occAt(x,y,r))};
     if(run.phase!=='dead'){
       LT.begin(AMB[lit?1:0]);
       addO(P.x,P.y-6,124,[255,234,204],0.95,0);
@@ -1961,7 +2027,7 @@ function startDungeon(lid){
     if(fxA.width!==w||fxA.height!==h)[fxA,fxB,fxC].forEach(c=>{c.width=w;c.height=h});
     const A=fxA.getContext('2d');A.setTransform(1,0,0,1,0,0);A.globalCompositeOperation='copy';A.drawImage(cv,0,0);A.globalCompositeOperation='source-over';
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
-    if(k<0.1&&fl){ctx.filter=k<0.05?'grayscale(1) contrast(9) brightness(1.5) invert(1)':'grayscale(1) contrast(9) brightness(1.15)';ctx.globalCompositeOperation='copy';ctx.drawImage(fxA,0,0);ctx.filter='none'}
+    if(GFX.low){}else if(k<0.1&&fl){ctx.filter=k<0.05?'grayscale(1) contrast(9) brightness(1.5) invert(1)':'grayscale(1) contrast(9) brightness(1.15)';ctx.globalCompositeOperation='copy';ctx.drawImage(fxA,0,0);ctx.filter='none'}
     else{const p=fl?Math.max(0,1-(k-0.1)/0.26):Math.max(0,1-k/0.3),d=Math.round(p*4*view.S);
       if(d>0){[[fxB,'#ff0000'],[fxC,'#00ffff']].forEach(([c,col])=>{const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='copy';g.drawImage(fxA,0,0);g.globalCompositeOperation='multiply';g.fillStyle=col;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over'});
         ctx.globalCompositeOperation='copy';ctx.drawImage(fxB,-d,0);ctx.globalCompositeOperation='lighter';ctx.drawImage(fxC,d,0)}}
@@ -2391,7 +2457,7 @@ const HUB=(()=>{
   function reflect(img,sx,sy,w,h,fx,fy,flip,t,a=0.32){ctx.save();ctx.globalAlpha=a;ctx.translate(Math.round(fx),0);if(flip)ctx.scale(-1,1);
     for(let j=0;j<h;j++){const dx=Math.round(Math.sin(t*2.4+(fy+j)*0.38)*(0.6+j*0.04));ctx.drawImage(img,sx,sy+h-1-j,w,1,-w/2+dx,Math.round(fy)+j+1,w,1)}ctx.restore()}
   const nearWater=(x,y)=>{const tx=Math.floor(x/T),ty=Math.floor(y/T);for(let dy=0;dy<=3;dy++)for(let dx=-1;dx<=1;dx++)if(at(tx+dx,ty+dy)==='w')return true;return false};
-  function drawReflections(t,heroN){if(!waterClip)return;ctx.save();ctx.clip(waterClip);
+  function drawReflections(t,heroN){if(!waterClip||GFX.low)return;ctx.save();ctx.clip(waterClip);
     // 瀑布倒映在水潭裡：往下延伸、往上流動的亮紋
     const x0=WF.x0*T,x1=(WF.x1+1)*T,y0=(WF.y1+1)*T;const g=ctx.createLinearGradient(0,y0,0,y0+44);g.addColorStop(0,'rgba(210,238,255,.5)');g.addColorStop(1,'rgba(200,232,255,0)');ctx.fillStyle=g;ctx.fillRect(x0-2,y0,x1-x0+4,44);
     for(let i=0;i<14;i++){const sx=x0+((i*7.3)%(x1-x0)),len=6+(i%4)*4,sy=y0+44-((t*60+i*29)%(44+len));ctx.fillStyle=`rgba(255,255,255,${0.4*(1-(sy-y0)/44)})`;ctx.fillRect(Math.round(sx+Math.sin(t*3+i)),Math.round(sy),1,len)}
@@ -2432,12 +2498,12 @@ const HUB=(()=>{
     ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
     [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
-    LT.shadowsBegin();let shA=0;
+    LT.shadowsBegin();let shA=0;if(!GFX.low){
     const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80;
     if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
     else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
       for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
-    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore();
+    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA);ctx.restore()}
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -2456,7 +2522,7 @@ const HUB=(()=>{
     // 洞口火把
     [5,9].forEach(tx=>list.push({y:4*T,d:()=>{const x=tx*T+8,y=3*T+12;ctx.fillStyle='#3a2414';ctx.fillRect(x-1,y-8,2,10);ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const fh=4+Math.sin(t*12+i*2+tx)*2;ctx.fillStyle=i%2?'rgba(255,140,40,.9)':'rgba(255,220,100,.85)';ctx.fillRect(x-2+i,y-8-fh,1,fh)}ctx.restore()}}));
     list.push({y:P.y,d:()=>{shadow(P.x,P.y);const hero=state?state.char.hero:'knight_m',n=fr(hero+(P.moving?'_run':'_idle'),t,P.moving?10:6),[w,h]=sz(n);spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0)}});
-    for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
+    if(!GFX.low)for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
     list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
     leaves.forEach(l=>{ctx.fillStyle=l.c;ctx.globalAlpha=Math.min(1,l.life*2);ctx.fillRect(Math.round(l.x),Math.round(l.y),1,1)});ctx.globalAlpha=1;
     // 水花、火星
@@ -2469,7 +2535,7 @@ const HUB=(()=>{
     if(P.tx!=null){ctx.strokeStyle='rgba(255,230,120,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(P.tx,P.ty,5,2.5,0,0,TAU);ctx.stroke()}
     ctx.restore();
     // 雲影（白天緩緩飄過地面）
-    if(DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
+    if(!GFX.low&&DL.sun&&DL.night<0.3){for(let i=0;i<4;i++){const span=MW*T+300,x=((i*260+t*7)%span)-150-cx,y=((i*173)%(MH*T))+Math.sin(t*0.05+i)*24-cy;
       ctx.save();ctx.translate(x,y);ctx.scale(1.6,0.8);const g=ctx.createRadialGradient(0,0,0,0,0,70);g.addColorStop(0,'rgba(20,28,64,.15)');g.addColorStop(1,'rgba(20,28,64,0)');ctx.fillStyle=g;ctx.fillRect(-70,-70,140,140);ctx.restore()}}
     // 光照圖：環境色 × 各光源
     const fl=Math.sin(t*7)*0.06+Math.sin(t*13.3)*0.04;
@@ -2487,7 +2553,7 @@ const HUB=(()=>{
     // 夜晚：螢火蟲本體
     if(DL.night>0.02){ctx.save();ctx.globalCompositeOperation='lighter';flies.forEach(f=>{const a=0.5+0.5*Math.sin(f.ph*4);ctx.fillStyle=`rgba(220,255,140,${a*Math.min(1,f.life)})`;ctx.fillRect(Math.round(f.x-cx),Math.round(f.y-cy),1,1)});ctx.restore()}
     // 白天：斜射的光束與飄浮的花粉
-    if(DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
+    if(!GFX.low&&DL.sun&&DL.night<0.4){ctx.save();ctx.globalCompositeOperation='lighter';const col=DL.warm?'255,178,108':'255,244,206',dir=DL.sun.vx>=0?1:-1;
       for(let i=0;i<5;i++){const x0=((i*173+t*3)%(W+300))-150,w=12+(i%3)*10,a=(DL.warm?0.075:0.045)*(0.65+0.35*Math.sin(t*0.5+i*2));
         const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);ctx.fillStyle=g;
         ctx.beginPath();ctx.moveTo(x0,0);ctx.lineTo(x0+w,0);ctx.lineTo(x0+w+dir*H*0.55,H);ctx.lineTo(x0+dir*H*0.55,H);ctx.closePath();ctx.fill()}

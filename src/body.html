@@ -1,10 +1,17 @@
+<div id="loader"><div class="ld-box">
+  <canvas id="ldHero" width="64" height="64"></canvas>
+  <h1 class="ld-title">LIFE QUEST</h1><div class="ld-sub">像素生活養成器</div>
+  <div class="ld-load"><div class="ld-bar"><i></i></div><div class="ld-row"><span class="ld-txt">正在準備冒險…</span><span class="ld-pct">0%</span></div></div>
+  <button id="ldGo" class="btn big" hidden>▶ 開始冒險</button>
+  <div class="ld-tip"></div>
+  <button id="ldSkip" class="btn sm ghost" hidden>網路有點慢？先進去，邊玩邊載入</button>
+</div></div>
 <div id="hubWrap">
   <canvas id="hub" class="pix" width="480" height="270"></canvas>
   <div id="hubTop">
     <button class="hbtn" id="fsBtn" title="全螢幕" hidden>⛶</button>
     <button class="hbtn" id="muteBtn" title="靜音">🔊</button>
   </div>
-  <div id="startHint">點一下畫面開始（啟用音樂）</div>
 </div>
 
 <div id="sheetBg" class="hidden">
@@ -95,6 +102,7 @@
         <div class="row"><h3>戰鬥輔助</h3>
           <label class="chk"><input type="checkbox" id="optAssist"> 輔助模式（彈反判定放寬到 0.25 秒、敵人出招變慢）</label>
           <label class="chk"><input type="checkbox" id="optSlow"> 慢動作演出</label>
+          <label class="row-set">🎨 畫質 <select id="optGfx"><option value="auto">自動（依流暢度）</option><option value="high">高（光影、陰影、倒影全開）</option><option value="low">低（關閉陰影、倒影、草叢，降低解析度）</option></select> <small class="muted" id="gfxNow"></small></label>
           <label class="chk"><input type="checkbox" id="optFlash"> 閃光效果</label>
           <label class="chk"><input type="checkbox" id="optFps"> 顯示 FPS（畫面更新率）</label>
           <label class="chk"><input type="checkbox" id="optVib"> 手機震動回饋</label>

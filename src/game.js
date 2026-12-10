@@ -683,7 +683,7 @@ function startDungeon(lid){
       if(g.rot!=null){ctx.translate(g.x,g.y-h/2+2);ctx.rotate(g.rot);spr(ctx,g.n,-w/2,-h/2,g.face)}else spr(ctx,g.n,g.x-w/2,g.y-h+1,g.face);ctx.restore()});
     // 投影：敵人的影子背向玩家的光；牆上火把也會把附近角色的影子往外推
     ctx.restore();ctx.save();
-    {const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
+    if(!GFX.low){const z=cam.z,scr=(x,y)=>[((x-cx)-W/2)*z+W/2,((y-cy)-H/2)*z+H/2];LT.shadowsBegin();
       const ents=enemies.filter(e=>!e.dead&&e.spawn<=0);if(boss&&!boss.dead&&boss.active)ents.push(boss);
       const entN=e=>{const isB=e.isBoss,moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');return fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9)};
       const shade=(n,x,y,flip,sc,ox,oy,R,a0)=>{const dx=x-ox,dy=y-oy,d=Math.hypot(dx,dy);if(d<4||d>R)return;const len=0.3+d/R*1.1,[sx_,sy_]=scr(x,y);LT.cast(n,false,sx_,sy_,flip,sc*z,dx/d*len,dy/d*len*0.75,a0*(1-d/R))};
@@ -728,7 +728,7 @@ function startDungeon(lid){
     const add=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.add(px,py,r*z,rgb,a,bl)};
     // 遮擋物：柱子＋不是正面牆的實心格（同一列相鄰的合併成一個矩形），正面牆保持被照亮
     const occAt=(x,y,r)=>occWorld(x,y,r).map(([a,b,c,d])=>{const[p,q]=scr(a,b),[u,v]=scr(c,d);return[p,q,u,v]});
-    const addO=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);LT.addOcc(px,py,r*z,rgb,a,bl,occAt(x,y,r))};
+    const addO=(x,y,r,rgb,a,bl)=>{const[px,py]=scr(x,y);if(GFX.low)LT.add(px,py,r*z,rgb,a,bl);else LT.addOcc(px,py,r*z,rgb,a,bl,occAt(x,y,r))};
     if(run.phase!=='dead'){
       LT.begin(AMB[lit?1:0]);
       addO(P.x,P.y-6,124,[255,234,204],0.95,0);
@@ -785,7 +785,7 @@ function startDungeon(lid){
     if(fxA.width!==w||fxA.height!==h)[fxA,fxB,fxC].forEach(c=>{c.width=w;c.height=h});
     const A=fxA.getContext('2d');A.setTransform(1,0,0,1,0,0);A.globalCompositeOperation='copy';A.drawImage(cv,0,0);A.globalCompositeOperation='source-over';
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
-    if(k<0.1&&fl){ctx.filter=k<0.05?'grayscale(1) contrast(9) brightness(1.5) invert(1)':'grayscale(1) contrast(9) brightness(1.15)';ctx.globalCompositeOperation='copy';ctx.drawImage(fxA,0,0);ctx.filter='none'}
+    if(GFX.low){}else if(k<0.1&&fl){ctx.filter=k<0.05?'grayscale(1) contrast(9) brightness(1.5) invert(1)':'grayscale(1) contrast(9) brightness(1.15)';ctx.globalCompositeOperation='copy';ctx.drawImage(fxA,0,0);ctx.filter='none'}
     else{const p=fl?Math.max(0,1-(k-0.1)/0.26):Math.max(0,1-k/0.3),d=Math.round(p*4*view.S);
       if(d>0){[[fxB,'#ff0000'],[fxC,'#00ffff']].forEach(([c,col])=>{const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='copy';g.drawImage(fxA,0,0);g.globalCompositeOperation='multiply';g.fillStyle=col;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over'});
         ctx.globalCompositeOperation='copy';ctx.drawImage(fxB,-d,0);ctx.globalCompositeOperation='lighter';ctx.drawImage(fxC,d,0)}}
