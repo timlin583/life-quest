@@ -3,7 +3,7 @@
 function makeLoader(){
   const el=$('loader'),go=$('ldGo'),label=go.querySelector('span'),help=$('lqHelp');
   const scene=$('vista'),canvas=$('dusk'),ctx=canvas.getContext('2d');
-  const audio=$('lqAudio'),pause=$('lqPause'),full=$('lqFull');
+  const audio=$('lqAudio'),full=$('lqFull');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stopped=motion.matches,time=0,last=0,frame,pet=-2,music=null,skipTimer;
   const session=new AbortController(),options={signal:session.signal};
@@ -102,10 +102,8 @@ function makeLoader(){
   }
   function setMotion(value){
     stopped=value;cancelAnimationFrame(frame);last=0;
-    setButton(pause,stopped,stopped?'播放動畫':'暫停動畫');
     draw();if(!stopped)frame=requestAnimationFrame(loop)
   }
-  pause.onclick=()=>setMotion(!stopped);
   setMotion(stopped);
   motion.addEventListener('change',()=>setMotion(motion.matches),options);
   let got=0,ready=false;

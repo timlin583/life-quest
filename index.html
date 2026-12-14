@@ -346,7 +346,6 @@ body.touch .fight canvas{cursor:default}
     <button id="lqAudio" title="開啟音樂" aria-label="開啟音樂">
       <svg viewBox="0 0 24 24"><path d="M2 9h4V7h2V5h2V3h2v18h-2v-2H8v-2H6v-2H2z"/><path class="off" d="M14 9h2v2h2V9h2V7h2v3h-2v4h2v3h-2v-2h-2v-2h-2v2h-2v-3h2v-1h-2z"/><path class="on" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zm3-5h2v2h2v3h2v8h-2v3h-2v2h-2v-2h2v-3h2V8h-2V5h-2z"/></svg>
     </button>
-    <button id="lqPause" title="暫停動畫" aria-label="暫停動畫"><svg viewBox="0 0 24 24"><path class="off" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="on" d="M6 3v18h3v-2h4v-2h3v-2h3V9h-3V7h-3V5H9V3z"/></svg></button>
     <button id="lqFull" title="切換全螢幕" aria-label="切換全螢幕"><svg viewBox="0 0 24 24"><path d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/></svg></button>
   </div>
   <section class="lq-brand">
@@ -589,7 +588,7 @@ const AUDIO=(()=>{
 function makeLoader(){
   const el=$('loader'),go=$('ldGo'),label=go.querySelector('span'),help=$('lqHelp');
   const scene=$('vista'),canvas=$('dusk'),ctx=canvas.getContext('2d');
-  const audio=$('lqAudio'),pause=$('lqPause'),full=$('lqFull');
+  const audio=$('lqAudio'),full=$('lqFull');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stopped=motion.matches,time=0,last=0,frame,pet=-2,music=null,skipTimer;
   const session=new AbortController(),options={signal:session.signal};
@@ -688,10 +687,8 @@ function makeLoader(){
   }
   function setMotion(value){
     stopped=value;cancelAnimationFrame(frame);last=0;
-    setButton(pause,stopped,stopped?'播放動畫':'暫停動畫');
     draw();if(!stopped)frame=requestAnimationFrame(loop)
   }
-  pause.onclick=()=>setMotion(!stopped);
   setMotion(stopped);
   motion.addEventListener('change',()=>setMotion(motion.matches),options);
   let got=0,ready=false;
