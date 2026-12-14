@@ -598,31 +598,18 @@ function bindUI(){
 
 /* ---------- 啟動 ---------- */
 /* ---------- 載入畫面：先把圖、字型、音效、營地音樂載完，其他配樂進遊戲後在背景繼續載 ---------- */
-const TIPS=['💡 敵人閃白光「!」時按格擋＝完美彈反','💡 紅光「!!」擋不住，只能翻滾躲開','💡 完成現實任務才能拿到挑戰券','💡 專注修練 25 分鐘也能變強','💡 Boss 的平衡條滿了會倒地，趁機處決','💡 營地的時間跟現實時鐘同步','💡 篝火的設定可以調整畫質與音量'];
-function makeLoader(){const el=$('loader'),bar=el.querySelector('.ld-bar i'),pct=el.querySelector('.ld-pct'),tip=el.querySelector('.ld-tip'),hc=$('ldHero'),hx=hc.getContext('2d');
-  const need=['assets/atlas.png','assets/terrain.png','assets/cubic11.woff2','assets/music/hub.mp3'].concat(Object.keys(SIZES).filter(p=>/^assets\/(sfx|amb)\/.*\.mp3$/.test(p)));
-  const total=need.reduce((s,p)=>s+(SIZES[p]||0),0)||1;let got=0,shown=0,ti=0,raf,t0=performance.now();
-  tip.textContent=TIPS[Math.floor(Math.random()*TIPS.length)];const tipT=setInterval(()=>{tip.textContent=TIPS[(ti=(ti+1+Math.floor(Math.random()*3))%TIPS.length)]},3200);
-  const frame=now=>{shown+=(got/total-shown)*0.15;const p=Math.min(1,shown);bar.style.width=(Math.floor(p*24)/24*100)+'%';pct.textContent=Math.floor(p*100)+'%';
-    if(IMG.complete&&IMG.width){hx.imageSmoothingEnabled=false;hx.clearRect(0,0,64,64);const n=fr('knight_m_run',(now-t0)/1000,10);if(n){const[w,h]=sz(n);spr(hx,n,32-w*1.5,62-h*3,false,3)}}
-    raf=requestAnimationFrame(frame)};raf=requestAnimationFrame(frame);
-  return{need,add:n=>{got+=n},done(){got=total},finish(){cancelAnimationFrame(raf);clearInterval(tipT);el.classList.add('out');setTimeout(()=>el.remove(),450)},
-    ready(){return new Promise(res=>{const go=$('ldGo');el.querySelector('.ld-load').hidden=true;go.hidden=false;go.focus();const f=()=>{removeEventListener('keydown',k);res()};const k=e=>{if(e.key==='Enter'||e.key===' ')f()};go.onclick=f;addEventListener('keydown',k)})},
-    skip(){return new Promise(res=>{setTimeout(()=>{const s=$('ldSkip');if(s){s.hidden=false;s.onclick=()=>res()}},8000)})}}}
 (async function boot(){
   bindUI();
+  load();
   const L=makeLoader();
   const imgs=Promise.all([imgReady.then(()=>L.add(SIZES['assets/atlas.png']||0)),terReady.then(()=>L.add(SIZES['assets/terrain.png']||0)),
     document.fonts.load('16px Cubic11').catch(()=>{}).then(()=>L.add(SIZES['assets/cubic11.woff2']||0))]);
   const audio=AUDIO.preload(L.add);
-  await Promise.race([Promise.all([imgs,audio]),L.skip()]);await imgs;L.done();
-  await new Promise(r=>setTimeout(r,250));
-  await L.ready();AUDIO.unlock();L.finish();
+  await Promise.race([Promise.all([imgs,audio]),L.skip()]);await imgs;L.done();await L.ready();AUDIO.unlock();L.finish();
   // 背景地磚
   const bgc=document.createElement('canvas');bgc.width=32;bgc.height=32;const bx=bgc.getContext('2d');
   spr(bx,'floor_1',0,0);spr(bx,'floor_2',16,0);spr(bx,'floor_1',0,16);spr(bx,'floor_3',16,16);
   document.body.style.setProperty('--floor',`url(${bgc.toDataURL()})`);
-  load();
   if(state){applySettings();runChecks()}else createCharacter();
   HUB.start();
   setInterval(uiLoop,100);

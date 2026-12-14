@@ -1,11 +1,48 @@
-<div id="loader"><div class="ld-box">
-  <canvas id="ldHero" width="64" height="64"></canvas>
-  <h1 class="ld-title">LIFE QUEST</h1><div class="ld-sub">像素生活養成器</div>
-  <div class="ld-load"><div class="ld-bar"><i></i></div><div class="ld-row"><span class="ld-txt">正在準備冒險…</span><span class="ld-pct">0%</span></div></div>
-  <button id="ldGo" class="btn big" hidden>▶ 開始冒險</button>
-  <div class="ld-tip"></div>
-  <button id="ldSkip" class="btn sm ghost" hidden>網路有點慢？先進去，邊玩邊載入</button>
-</div></div>
+<main id="loader" aria-label="Life Quest">
+  <div id="vista">
+    <img src="assets/dusk.png" alt="" fetchpriority="high">
+    <canvas id="dusk" width="836" height="470" aria-hidden="true"></canvas>
+    <canvas id="actors" width="1672" height="940" aria-hidden="true"></canvas>
+    <button id="petCat" aria-label="摸摸橘貓"></button>
+  </div>
+  <div class="lq-tools">
+    <button id="lqAudio" title="開啟音樂" aria-label="開啟音樂">
+      <svg viewBox="0 0 24 24"><path d="M2 9h4V7h2V5h2V3h2v18h-2v-2H8v-2H6v-2H2z"/><path class="off" d="M14 9h2v2h2V9h2V7h2v3h-2v4h2v3h-2v-2h-2v-2h-2v2h-2v-3h2v-1h-2z"/><path class="on" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zm3-5h2v2h2v3h2v8h-2v3h-2v2h-2v-2h2v-3h2V8h-2V5h-2z"/></svg>
+    </button>
+    <button id="lqFull" title="切換全螢幕" aria-label="切換全螢幕"><svg viewBox="0 0 24 24"><path d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/></svg></button>
+  </div>
+  <section class="lq-brand">
+    <h1 aria-label="Life Quest"><svg id="lqLogo" viewBox="0 0 68 34" shape-rendering="crispEdges" aria-hidden="true">
+      <defs>
+        <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fffffa"/><stop offset=".6" stop-color="#fff3c9"/><stop offset="1" stop-color="#ffce83"/></linearGradient>
+        <linearGradient id="honey" x2="0" y2="1"><stop stop-color="#fff3a1"/><stop offset=".54" stop-color="#ffcd52"/><stop offset="1" stop-color="#ff9136"/></linearGradient>
+        <path id="life" d="M10 1h7v2h-1v9h4V9h2v5H10v-2h1V3h-1zM23 1h6v2h-1v9h1v2h-6v-2h1V3h-1zM30 1h13v5h-2V4h-6v3h4V6h1v5h-1v-1h-4v2h2v2h-7v-2h1V3h-1zM44 1h13v5h-2V4h-6v2h4V5h1v5h-1V9h-4v3h6v-2h2v4H44v-2h1V3h-1z"/>
+        <path id="quest" fill-rule="evenodd" d="M3 17h9v1h1v1h1v9h-1v1h-1v1h2v1h2v2h-5v-1H9v-2H3v-1H2v-1H1v-9h1v-1h1zM5 20v7h2v-2h2v1h1v-6zM15 17h6v2h-1v8h5v-8h-1v-2h5v2h-1v9h-1v1h-1v1h-8v-1h-1v-1h-1v-9h-1zM30 17h12v5h-2v-2h-5v2h3v-1h1v5h-1v-1h-3v3h5v-2h2v4H30v-2h1v-9h-1zM45 17h9v5h-2v-2h-5v2h6v1h1v1h1v4h-1v1h-1v1H43v-5h2v2h6v-2h-6v-1h-1v-1h-1v-4h1v-1h1zM55 17h12v5h-2v-2h-2v8h1v2h-6v-2h1v-8h-2v2h-2z"/>
+        <g id="words"><use href="#life"/><use href="#quest"/></g>
+      </defs>
+      <g stroke="#130d26" stroke-width="2"><use href="#words" y="2"/><use href="#words"/></g>
+      <use href="#words" y="2" fill="#723043"/><use href="#words" y="1" fill="#bc582a"/>
+      <use href="#life" fill="url(#cream)"/><use href="#quest" fill="url(#honey)"/>
+      <path fill="#fff3b9" d="M4 5h1v2h2v1H5v2H4V8H2V7h2zM62 8h1v2h2v1h-2v2h-1v-2h-2v-1h2z"/>
+    </svg></h1>
+    <div class="lq-sub">像素生活養成器</div>
+  </section>
+  <div class="lq-menu">
+    <button id="ldGo" disabled><svg viewBox="0 0 16 16"><path d="M3 1h2v2h3v2h3v2h3v2h-3v2H8v2H5v2H3z"/></svg><span>載入中 0%</span></button>
+    <button id="lqGuide"><svg viewBox="0 0 20 18"><path d="M1 3h2v11h5v1h4v-1h5V3h2v13h-7v1H8v-1H1zM4 1h4v1h1v11H8v-1H4zm12 0h-4v1h-1v11h1v-1h4z"/></svg>冒險指南</button>
+    <button id="ldSkip" hidden>先進入，背景繼續載入</button>
+  </div>
+  <footer><span><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 1h12v1h1v1h1v12H1zm3 1v4h8V2h-2v3H8V2zm0 7v5h8V9z"/></svg><span id="saveLabel">本機自動存檔</span></span><span>v4.0</span></footer>
+  <dialog id="lqHelp" aria-labelledby="guideTitle">
+    <h2 id="guideTitle">冒險指南</h2>
+    <h3>01　從營地出發</h3><p>點地面移動，點人物互動。也可以用 WASD 走路，按 E 交談。</p>
+    <h3>02　把日常變成任務</h3><p>到告示板寫下今天的目標，或在祭壇專注修練。完成後就能獲得經驗值、金幣和挑戰券。</p>
+    <h3>03　挑戰拖延巨魔</h3><p>跟著腳印到西南方找教官，完成免費訓練，解鎖第一座地牢。</p>
+    <p>進度儲存在此瀏覽器，換裝置前請到篝火匯出存檔。</p>
+    <form method="dialog"><button>返回首頁</button></form>
+  </dialog>
+</main>
+
 <div id="hubWrap">
   <canvas id="hub" class="pix" width="480" height="270"></canvas>
   <div id="hubTop">

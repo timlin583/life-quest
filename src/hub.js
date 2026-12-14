@@ -300,7 +300,7 @@ const HUB=(()=>{
   function waterMask(xx,y){const w=v=>v==='w'||v==='fall'||v==='bridge';return['n','e','s','w'].filter((d,i)=>{const[a,b]=[[0,-1],[1,0],[0,1],[-1,0]][i];const n=at(xx+a,y+b);return w(n)||n==='X'||n==='top'&&y<=4}).join('')}
 
   /* ---------- 輸入：WASD、點擊地面移動、點 NPC 互動、手把 ---------- */
-  const active=()=>!document.body.classList.contains('infight')&&$('sheetBg').classList.contains('hidden')&&!document.querySelector('.modal-bg');
+  const active=()=>started&&!document.body.classList.contains('infight')&&$('sheetBg').classList.contains('hidden')&&!document.querySelector('.modal-bg');
   addEventListener('keydown',e=>{
     const k=e.key.toLowerCase();
     if(k==='escape'&&!$('sheetBg').classList.contains('hidden')&&!document.querySelector('.modal-bg')){closeSheet();return}
