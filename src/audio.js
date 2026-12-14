@@ -43,7 +43,9 @@ const AUDIO=(()=>{
     jobs.push(grab(MUSIC.hub,onBytes).then(ab=>setMusic('hub',ab)).catch(()=>{}));
     await Promise.all(jobs);
     for(const k in MUSIC)if(k!=='hub')grab(MUSIC[k],()=>{}).then(ab=>setMusic(k,ab)).catch(()=>{})}
-  function apply(){if(!ctx)return;musicBus.gain.value=set.mute?0:set.music;sfxBus.gain.value=set.mute?0:set.sfx;ambBus.gain.value=set.mute?0:set.sfx*0.9}
+  // 背景配樂降低約 6 dB，保留玩家存檔中的滑桿位置。
+  const musicGain=0.5;
+  function apply(){if(!ctx)return;musicBus.gain.value=set.mute?0:set.music*musicGain;sfxBus.gain.value=set.mute?0:set.sfx;ambBus.gain.value=set.mute?0:set.sfx*0.9}
   function unlock(){init();if(!ctx)return;if(ctx.state!=='running')ctx.resume();if(!unlocked){unlocked=true;if(want){curName=null;music(want)}}}
   ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
   /* ---- 環境音 ---- */
@@ -77,5 +79,32 @@ const AUDIO=(()=>{
     if(!ctx||!unlocked)return;const l=SFX[k];if(!l)return;const b=buf[l[Math.floor(Math.random()*l.length)]];if(!b)return;
     const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.playbackRate.value=rate*(0.92+Math.random()*0.16);g.gain.value=vol;s.connect(g);g.connect(sfxBus);s.start();
   }
-  return{preload,music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
+  // A short stone scrape and three rising or descending bell notes, routed through the SFX slider.
+  let resonance;
+  function monument(opening){
+    if(!ctx||!unlocked||set.mute||!set.sfx)return;
+    const now=ctx.currentTime;
+    if(resonance)resonance.gain.setTargetAtTime(0,now,.009);
+    const bus=resonance=ctx.createGain();bus.connect(sfxBus);
+    const duration=opening?.32:.22;
+    const noise=ctx.createBuffer(1,Math.floor(duration*ctx.sampleRate),ctx.sampleRate);
+    const data=noise.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    const stone=ctx.createBufferSource(),low=ctx.createBiquadFilter(),env=ctx.createGain();
+    stone.buffer=noise;low.type='lowpass';low.frequency.setValueAtTime(opening?130:530,now);
+    low.frequency.exponentialRampToValueAtTime(opening?580:90,now+duration);
+    env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.62,now+.035);
+    env.gain.linearRampToValueAtTime(0,now+duration);
+    stone.connect(low).connect(env).connect(bus);stone.start(now);
+    (opening?[392,587.33,784]:[523.25,392,196]).forEach((hz,i)=>{
+      const t=now+(opening?.08:.01)+i*(opening?.085:.065),end=t+(opening?.46:.24);
+      const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.value=hz;
+      gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.105,t+.009);
+      gain.gain.exponentialRampToValueAtTime(.0001,end);
+      osc.connect(gain).connect(bus);osc.start(t);osc.stop(end);
+      if(i===2)osc.onended=()=>{bus.disconnect();if(resonance===bus)resonance=null}
+    })
+  }
+
+  return{monument,preload,music,stopMusic,slowmo,muffle,ducking,play,ambient,set,apply,unlock,get on(){return unlocked&&!!ctx}};
 })();

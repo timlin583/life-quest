@@ -250,7 +250,7 @@ function completeQuest(id,el){
   log('done',`完成「${q.title}」 +${exp} EXP +${d.gold} G`,{type:q.type,exp});
   commit();AUDIO.play('coin',0.7);
   floatText(el,`+${exp} EXP  +${d.gold}G`);
-  toast(`✅ 完成「${esc(q.title)}」！${ATTRS[ty.attr].n} +${d.attr}　🎫 +1`,{label:'復原',fn:()=>{state=JSON.parse(snap);save();render();toast('已復原')}});
+  toast(`✅ 完成「${esc(q.title)}」！${ATTRS[ty.attr].n} +${d.attr}　挑戰券 +1`,{label:'復原',fn:()=>{state=JSON.parse(snap);save();render();toast('已復原')}});
   if(up)celebrate();
   else if(Math.random()<0.15+0.05*(state.camp.shrine||0))setTimeout(openChest,650);
 }
@@ -314,7 +314,9 @@ function checkAch(){
 
 /* ================= 畫面 ================= */
 let filter='active',uiT=0;
-function render(){if(!state)return;renderHero();renderQuests();renderFocusInfo();renderDungeon();renderCamp();renderShop();renderAch();renderStats();renderSettings();hydrate()}
+function render(){if(!state)return;renderHero();renderQuests();renderFocusInfo();renderDungeon();renderCamp();renderShop();renderAch();renderStats();renderSettings();
+  $('balance').innerHTML=sheetOpen==='shop'||sheetOpen==='camp'?sprHTML('coin_anim_f0',2)+' '+state.char.gold:sheetOpen==='dungeon'?'挑戰券 × '+state.tickets:'';
+  hydrate()}
 function renderChips(){
   $('chips').innerHTML=`<span class="chip">${sprHTML('coin_anim_f0',2)} ${state.char.gold}</span><span class="chip">🎫 ${state.tickets}</span><span class="chip">📅 ${new Date().toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'})}</span>`;
 }
@@ -339,7 +341,7 @@ function questHTML(q){
   return`<div class="quest ${done?'done':''}" style="--qc:${ty.color}">
     <div class="ic">${sprHTML(ty.flask,2)}</div>
     <div class="body"><div class="t">${esc(q.title)}</div>
-      <div class="tags">${q.daily?'<span class="tag daily">每日</span>':''}<span class="tag">${ty.label}</span><span class="tag">${d.label}</span>${dueTag(q)}<span class="tag rw">+${Math.round(d.exp*questExpMul(q.type))} EXP · +${d.gold} G · 🎫1</span></div></div>
+      <div class="tags">${q.daily?'<span class="tag daily">每日</span>':''}<span class="tag">${ty.label}</span><span class="tag">${d.label}</span>${dueTag(q)}<span class="tag rw">+${Math.round(d.exp*questExpMul(q.type))} EXP · +${d.gold} G · 挑戰券 ×1</span></div></div>
     <div class="qbtns">${done?(q.daily?'<span class="tag ok">今日完成</span>':''):`<button class="btn sm green" data-done="${q.id}">完成</button>`}
       <button class="btn sm ghost" data-del="${q.id}" title="刪除">✕</button></div></div>`;
 }
@@ -361,8 +363,8 @@ function renderDungeon(){
   const S=combatStats(state.char),a=state.char.attrs,D=state.dungeon;
   
   $('cStats').innerHTML=[
-    ['❤ 生命',S.hp,`等級 Lv.${state.char.level}`],['⚔ 攻擊',S.atk,`體力 ${a.str}`],['✦ 戰技',S.art,`智力 ${a.int}・冷卻 ${S.artCd}s`],
-    ['⚡ 耐力',S.stamina,`毅力 ${a.wil}`],['💥 爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
+    ['生命',S.hp,`等級 Lv.${state.char.level}`],['攻擊',S.atk,`體力 ${a.str}`],['戰技',S.art,`智力 ${a.int}・冷卻 ${S.artCd}s`],
+    ['耐力',S.stamina,`毅力 ${a.wil}`],['爆擊',Math.round(S.crit*100)+'%',`魅力 ${a.cha}・處決 ×${S.ripMul}`],
   ].map(([l,v,s])=>`<div class="cstat"><span>${l}</span><b>${v}</b><span>${s}</span></div>`).join('');
   const tutDone=!!D.cleared.tut;
   $('levelList').innerHTML=''+LEVELS.map((L,i)=>{
@@ -370,37 +372,134 @@ function renderDungeon(){
     const rw=cleared?{exp:L.reward.exp>>1,gold:L.reward.gold>>1}:L.reward;
     return`<div class="level ${locked?'locked':''}" style="--lt:${L.ui}">
       <div class="boss">${sprHTML(ATLAS.a[L.boss.sprite+'_idle'][0],2.5)}</div>
-      <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">✅ 已通關</span>':''}</div>
+      <div class="body"><div class="n">${L.name} ${cleared?'<span class="tag ok">已通關</span>':''}</div>
         <div class="d">${locked?`${i===0?'先到營地西南邊的訓練場，找教官完成新兵訓練':`先通關「${LEVELS[i-1].name}」才能進入`}`:L.desc}</div>
         ${locked?'':`<div class="tags"><span class="tag">房間 ${L.rooms}</span><span class="tag">Boss：${L.boss.name}</span><span class="tag rw">${cleared?'重複挑戰 ':''}+${rw.exp} EXP · +${rw.gold} G</span>${D.best[L.id]?`<span class="tag">最佳 ${D.best[L.id]}s</span>`:''}</div>
         <div class="mobs">${L.pool.map(m=>sprHTML(ATLAS.a[m+'_idle'][0],1.5)).join('')}</div>`}
-      </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">🎫 ×1（剩 ${state.tickets}）</small></button>`}</div>`;
+      </div>${locked?'':`<button class="btn big" data-go="${L.id}" ${state.tickets<1?'disabled':''}>出發<br><small style="font-size:13px">挑戰券 ×1</small></button>`}</div>`;
   }).join('');
 }
 function renderCamp(){
   const k=state.camp;
+  $('works').innerHTML=CAMP.map(f=>'<div><span>'+f.name+'</span><b>'+[1,2,3].map(i=>'<i class="'+((k[f.id]||0)>=i?'built':'')+'"></i>').join('')+'</b><small>Lv.'+(k[f.id]||0)+'</small></div>').join('');
   $('campList').innerHTML=CAMP.map(f=>{const lv=k[f.id]||0;
     return`<div class="card ${lv?'owned':''}"><div class="n">${f.name}</div><div class="stars">${'★'.repeat(lv)}${'☆'.repeat(3-lv)}</div><div class="d">${f.desc}</div>
       ${lv>=3?'<span class="tag ok">已滿級</span>':`<button class="btn sm" data-camp="${f.id}" ${state.char.gold<CAMP_COST[lv]?'disabled':''}>${lv?'升級':'建造'}　${sprHTML('coin_anim_f0',1.5)} ${CAMP_COST[lv]}</button>`}</div>`}).join('');
 }
 function renderShop(){
   const c=state.char;
-  const card=(spr,name,desc,price,btn,owned)=>`<div class="card ${owned?'owned':''}"><div class="slot">${sprHTML(spr,3)}</div><div class="n">${name}</div><div class="d">${desc}</div>${owned?'<span class="tag ok">已擁有</span>':`<div class="p">${sprHTML('coin_anim_f0',1.5)} ${price}</div>`}${btn}</div>`;
-  let h='<div class="subh">⚔ 刀劍（設為主武器後帶進地牢；地牢中按 Q 切換）</div><div class="grid">';
+  const card=(spr,name,desc,price,btn,owned)=>`<div class="card ${owned?'owned':''}"><div class="slot">${sprHTML(spr,sz(spr)[1]>20?2:3)}</div><div class="n">${name}</div><div class="d">${desc}</div>${owned?'<span class="tag ok">已擁有</span>':`<div class="p">${sprHTML('coin_anim_f0',1.5)} ${price}</div>`}${btn}</div>`;
+  let h='<div class="subh">出發前選擇主武器，進入地牢後可用滾輪或數字鍵 1–4 切換。</div><div class="grid">';
   for(const[id,w]of Object.entries(WEAPONS)){const own=c.weapons.includes(id);
     h+=card(w.spr,w.name,w.desc,w.price||0,own?`<button class="btn sm ${c.weapon===id?'':'ghost'}" data-equip="${id}">${c.weapon===id?'使用中':'設為主武器'}</button>`:`<button class="btn sm" data-buy="weapon:${id}" ${c.gold<w.price?'disabled':''}>購買</button>`,own)}
-  h+='</div><div class="subh">✦ 護符（持有就生效）</div><div class="grid">';
+  $('stock0').innerHTML=h+'</div>';
+  h='<div class="subh">持有護符即可獲得加成</div><div class="grid">';
   for(const[id,r]of Object.entries(RELICS)){const own=c.relics[id];h+=card(r.spr,r.name,r.desc,r.price,own?'':`<button class="btn sm" data-buy="relic:${id}" ${c.gold<r.price?'disabled':''}>購買</button>`,own)}
-  h+='</div><div class="subh">🧪 道具</div><div class="grid">'+card('flask_big_red','回復藥水','立刻恢復 30 HP',40,`<button class="btn sm" data-buy="potion:p" ${c.gold<40?'disabled':''}>購買並使用</button>`)+'</div>';
-  $('shopList').innerHTML=h;
+  $('stock1').innerHTML=h+'</div>';
+  h='<div class="subh">購買後立即使用</div><div class="grid">'+card('flask_big_red','回復藥水','立刻恢復 30 HP',40,`<button class="btn sm" data-buy="potion:p" ${c.gold<40?'disabled':''}>購買並使用</button>`)+'</div>';
+  $('stock2').innerHTML=h;
 }
+// The monument is drawn once per visit, on the same pixel grid as the camp.
+function drawMonument(){
+  const c=$('monument').getContext('2d'),w=360,h=48;
+  const box=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),a,b)};
+  const sky=c.createLinearGradient(0,0,0,h);
+  ['#10182f','#29516a','#538e95'].forEach((v,i)=>sky.addColorStop(i/2,v));
+  box(0,0,w,h,sky);
+  for(let i=0;i<80;i++)box(i*67%w,i*i*11%29,1,1,i%3?'#86b8c2':'#ffe9ab');
+  for(let layer=0;layer<3;layer++){
+    const tone=['#25425b','#162e45','#0e1b30'][layer];
+    for(let x=0;x<w;x+=2){
+      const y=25+7*layer+4*Math.sin(x*.07+layer)+3*Math.sin(x*.17);
+      box(x,y,2,32,tone);
+      if(x%8===0){
+        const size=4+((x*23+layer*17)%13);
+        for(let j=0;j<size;j++){
+          const r=Math.floor((j+(j%4))/4);
+          box(x-r,y-size+j,2*r+1,2,tone)
+        }
+      }
+    }
+  }
+  const glow=(x,y,r,color)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');box(x-r,y-r,r*2,r*2,g)};
+  const stone=(x,y,a,b)=>{
+    box(x-1,y-1,a+2,b+2,'#0c1628');box(x,y,a,b,'#354358');
+    box(x,y,a,1,'#92afae');box(x,y+1,2,b-1,'#607684');box(x+a-2,y+1,2,b-1,'#212a42')
+  };
+  glow(180,21,24,'#88ffeeb0');
+  for(let j=0;j<3;j++)stone(160+j*4,44-j*4,40-j*8,4);
+  stone(171,13,18,22);stone(170,10,20,4);stone(173,7,14,3);stone(177,5,6,2);
+  box(174,15,12,18,'#162339');box(175,16,10,16,'#213d50');
+  glow(180,22,12,'#10fbd977');
+  for(let j=-5;j<6;j++){
+    const d=Math.floor((5-Math.abs(j))*.8);
+    box(179-d,22+j,2*d+2,1,'#6cf5dd');box(180,22+j,d+1,1,'#2db7af');
+    if(d>1)box(179,22+j,2,1,'#dcfff2')
+  }
+  box(179,29,2,2,'#70d4d1');
+  for(const x of [152,208]){
+    stone(x-3,34,6,11);stone(x-5,32,10,3);
+    glow(x,29,13,'#ff9539a6');box(x-3,28,6,4,'#ed7137');box(x-2,25,4,6,'#ffac47');
+    box(x-1,23,1,4,'#ffe279');box(x-1,28,2,4,'#fff3a5');
+    box(x+2,21,1,2,'#ffa463');box(x-3,18,1,1,'#fff195')
+  }
+  for(let i=0;i<36;i++){
+    const x=110+(i*47%140);
+    if(Math.abs(x-180)>21)box(x,43+i%5,2,2,i%3?'#397268':'#79ae7f')
+  }
+}
+
 function renderAch(){
-  const n=ACH.filter(a=>state.ach[a.id]).length;$('achCount').textContent=`${n} / ${ACH.length}`;
-  $('achList').innerHTML=ACH.map(a=>{const got=state.ach[a.id];return`<div class="card ach ${got?'got':''}"><div class="slot">${sprHTML(a.spr,3)}</div><div class="n">${a.name}</div><div class="d">${a.desc}</div>${got?`<span class="tag ok">${got} 解鎖</span>`:'<span class="tag">未解鎖・獎勵 30 G</span>'}</div>`}).join('');
+  if(sheetOpen!=='ach')return;
+  const n=ACH.filter(a=>state.ach[a.id]).length,s=state.stats;
+  const goals={
+    q1:[s.quests,1],q10:[s.quests,10],q50:[s.quests,50],s3:[streak(),3],s7:[streak(),7],
+    lv5:[state.char.level,5],lv10:[state.char.level,10],f1:[s.focus,1],f10:[s.focus,10],
+    b1:[s.bosses,1],b3:[['d1','d2','d3'].filter(k=>state.dungeon.cleared[k]).length,3],
+    p30:[s.parries,30],k100:[s.kills,100],g500:[state.char.gold,500],c5:[s.chests,5],
+    camp:[CAMP.filter(f=>state.camp[f.id]>=1).length,CAMP.length]
+  };
+  $('achCount').textContent=n+' / '+ACH.length;
+  $('runes').innerHTML=ACH.map((a,i)=>'<i class="'+(i<n?'lit':'')+'"></i>').join('');
+  $('achList').innerHTML=ACH.map((a,i)=>{
+    const got=state.ach[a.id],[value,max]=goals[a.id],count=Math.min(value||0,max);
+    const scale=sz(a.spr)[1]>18?1.5:sz(a.spr)[0]<=10?3:2;
+    return `<li class="seal${got?' earned':''}" style="--i:${i}">
+      <div class="relic">${sprHTML(a.spr,scale)}</div>
+      <div class="inscription"><strong>${a.name}</strong><div>${a.desc}</div></div>
+      <div class="seal-state">${got?`<span>已解鎖</span><time>${got}</time>`:
+        `<span class="seal-lock" aria-label="未解鎖"></span><i><b style="width:${100*count/max}%"></b></i><span>${count} / ${max}</span>`}</div>
+    </li>`
+  }).join('')
 }
+
+let monumentMotion=null,returnFocus=null;
+function moveMonument(opening){
+  const bg=$('sheetBg'),panel=bg.querySelector('.sheet');
+  const frames=[
+    {opacity:0,transform:'translateY(40px)',clipPath:'inset(46% -12px)'},
+    {opacity:1,transform:'translateY(9px)',clipPath:'inset(12% -12px)',offset:.46},
+    {opacity:1,transform:'translateY(-3px)',clipPath:'inset(-12px)',offset:.83},
+    {opacity:1,transform:'translateY(0)',clipPath:'inset(-12px)'}
+  ];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration=reduced?0:opening?390:245;
+  const progress=monumentMotion?.effect.getComputedTiming().progress;
+  monumentMotion?.cancel();
+  monumentMotion=panel.animate(frames,{duration,direction:opening?'normal':'reverse',easing:opening?'ease-out':'ease-in'});
+  if(!opening&&progress!=null)monumentMotion.currentTime=(1-progress)*duration;
+  bg.animate([{backgroundColor:'transparent'},{backgroundColor:'rgba(5,8,19,.72)'}],{duration,direction:opening?'normal':'reverse'});
+  AUDIO.monument(opening);
+  if(!opening)monumentMotion.onfinish=()=>{
+    if(!bg.classList.contains('sinking'))return;
+    bg.classList.add('hidden');bg.classList.remove('memorial','sinking');sheetOpen=null;
+    returnFocus?.focus({preventScroll:true});returnFocus=null
+  }
+}
+
 function renderStats(){
   const dl=state.logs.filter(l=>l.kind==='done'),st=state.stats;
-  $('kpis').innerHTML=`<div class="kpi"><b>${st.quests}</b><span>完成任務</span></div><div class="kpi"><b>${streak()}</b><span>連續天數 🔥</span></div><div class="kpi"><b>${st.focusMin}</b><span>專注分鐘</span></div><div class="kpi"><b>${st.kills}</b><span>地牢擊倒數</span></div>`;
+  $('kpis').innerHTML=`<div class="kpi"><b>${st.quests}</b><span>完成任務</span></div><div class="kpi"><b>${streak()}</b><span>連續天數</span></div><div class="kpi"><b>${st.focusMin}</b><span>專注分鐘</span></div><div class="kpi"><b>${st.kills}</b><span>地牢擊倒數</span></div>`;
   const t=today(),days=[...Array(7)].map((_,i)=>addDays(t,i-6)),counts=days.map(d=>dl.filter(l=>l.date===d).length),max=Math.max(4,...counts);
   const W=420,bw=36,gap=(W-40-bw*7)/6;
   let svg=`<svg viewBox="0 0 ${W} 150" width="100%" style="max-width:560px;display:block;font-family:Cubic11">`;
@@ -409,14 +508,14 @@ function renderStats(){
       `<text x="${x+bw/2}" y="${y-6}" fill="#f1e7d6" font-size="13" text-anchor="middle">${counts[i]}</text><text x="${x+bw/2}" y="136" fill="#a79bb5" font-size="12" text-anchor="middle">${d.slice(5).replace('-','/')}</text>`});
   $('weekChart').innerHTML=svg+`<line x1="10" y1="115" x2="${W-10}" y2="115" stroke="#0a080d" stroke-width="3"/></svg>`;
   const tc=Object.keys(TYPES).map(k=>[k,dl.filter(l=>l.type===k).length]),tm=Math.max(1,...tc.map(x=>x[1]));
-  $('typeChart').innerHTML=tc.map(([k,n])=>`<div class="hbar"><span>${TYPES[k].icon} ${TYPES[k].label}</span><div class="track"><i style="width:${n/tm*100}%;background:${TYPES[k].color}"></i></div><span>${n}</span></div>`).join('');
-  const icon={done:'✅',penalty:'💔',levelup:'⭐',buy:'🛒',faint:'💀',start:'🚩',boss:'👹',dungeon:'⚔',focus:'🍅',chest:'🎁',camp:'🏕'};
+  $('typeChart').innerHTML=tc.map(([k,n])=>`<div class="hbar"><span>${TYPES[k].label}</span><div class="track"><i style="width:${n/tm*100}%;background:${TYPES[k].color}"></i></div><span>${n}</span></div>`).join('');
+  const icon={done:'◆',levelup:'★',focus:'✦',start:'▶',boss:'★'};
   $('logList').innerHTML=state.logs.slice(0,50).map(l=>{const d=new Date(l.ts);return`<div><time>${l.date.slice(5)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span>${icon[l.kind]||'•'} ${esc(l.text)}</span></div>`}).join('');
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
   $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optGfx').value=st.gfx||'auto';GFX.refresh();$('optVib').checked=st.vib!==false;
-  $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('');
+  $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
 /* ---------- 角色場景（側欄 / 專注 / 營地 / logo） ---------- */
@@ -428,11 +527,11 @@ function vignette(x,W,H,a=.7){const g=x.createRadialGradient(W/2,H*0.6,H*0.15,W/
 function drawHeroAt(x,hero,weapon,cx,fy,t,anim='idle',face=false){
   const n=fr(hero+'_'+anim,t,anim==='run'?10:6),[w,h]=sz(n);
   x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(cx,fy,6,2,0,0,7);x.fill();
-  if(weapon){const W=WEAPONS[weapon];sprRot(x,W.spr,cx+(face?-5:5),fy-9,face?-0.5:0.5,W.hold[0],W.hold[1])}
+  if(weapon){const W=WEAPONS[weapon];sprRot(x,W.spr,cx+(face?-5:5),fy-9,face?-0.5:0.5,sz(W.spr)[0]/2,sz(W.spr)[1]-2)}
   spr(x,n,cx-w/2,fy-h+1,face);
 }
 function drawHeroScene(t){
-  const cv=$('heroScene');if(!cv||!state||!$('v-stats').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  const cv=$('heroScene');if(!sheetOpen||!cv||!state||!$('v-stats').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   drawRoomBg(x,96,72,{0:'wall_banner_red',5:'wall_banner_red'});
   spr(x,'wall_fountain_top',40,0);spr(x,fr('wall_fountain_mid_blue',t,6),40,16);spr(x,fr('wall_fountain_basin_blue',t,6),40,32);
   spr(x,'column_top',8,24);spr(x,'column_mid',8,40);spr(x,'column_base',8,56);spr(x,'column_top',72,24);spr(x,'column_mid',72,40);spr(x,'column_base',72,56);
@@ -441,7 +540,7 @@ function drawHeroScene(t){
 }
 let focusRun=null;
 function drawFocusScene(t){
-  const cv=$('focusScene');if(!cv||!state||!$('v-focus').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  const cv=$('focusScene');if(!sheetOpen||!cv||!state||!$('v-focus').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   drawRoomBg(x,96,72,{1:'wall_banner_blue',4:'wall_banner_blue'});
   spr(x,'mini_carpet_blue',40,48);
   const on=!!focusRun;
@@ -449,11 +548,11 @@ function drawFocusScene(t){
     const g=x.createRadialGradient(48,58,2,48,58,30);g.addColorStop(0,'rgba(120,190,255,.55)');g.addColorStop(1,'rgba(120,190,255,0)');x.fillStyle=g;x.fillRect(0,0,96,72);
     for(let i=0;i<6;i++){const a=t*1.5+i*Math.PI/3,px=48+Math.cos(a)*14,py=56+Math.sin(a)*5-((t*20+i*9)%24);x.fillStyle=i%2?'#bfe3ff':'#7fd0ff';x.fillRect(Math.round(px),Math.round(py),1,1)}
   }
-  drawHeroAt(x,state.char.hero,on?null:state.char.weapon,48,62,t,'idle');
+  drawHeroAt(x,state.char.hero,null,48,62,t,'idle');
   vignette(x,96,72,on?.75:.6);
 }
 function drawCampScene(t){
-  const cv=$('campScene');if(!cv||!state||!$('v-camp').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  const cv=$('campScene');if(!sheetOpen||!cv||!state||!$('v-camp').classList.contains('on'))return;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   x.fillStyle='#000';x.fillRect(0,0,176,80);
   for(let j=2;j<5;j++)for(let i=0;i<11;i++)spr(x,(i*5+j*3)%7===0?'floor_2':'floor_1',i*16,j*16);
   for(let i=0;i<11;i++){spr(x,'wall_top_mid',i*16,0);spr(x,'wall_mid',i*16,16)}
@@ -464,7 +563,7 @@ function drawCampScene(t){
     x.globalAlpha=1;
     x.font='11px Cubic11';x.textAlign='center';x.fillStyle=lv?'#f2c14e':'#6d6278';x.fillText(lv?'Lv'+lv:'空地',px+16,75);
   });
-  drawHeroAt(x,state.char.hero,state.char.weapon,88+Math.sin(t*0.6)*60,64,t,'run',Math.cos(t*0.6)<0);
+  drawHeroAt(x,state.char.hero,null,88+Math.sin(t*0.6)*60,64,t,'run',Math.cos(t*0.6)<0);
   vignette(x,176,80,.5);
 }
 function uiLoop(){uiT+=0.1;drawHeroScene(uiT);drawFocusScene(uiT);drawCampScene(uiT)}
@@ -475,7 +574,7 @@ function renderFocusInfo(){
   if(focusRun)return;
   $('fTimer').textContent=String(fMin).padStart(2,'0')+':00';
   const st=state.stats,a=ATTRS[TYPES[fType].attr];
-  $('fInfo').innerHTML=`完成可獲得 <b style="color:var(--gold)">+${Math.round(fMin*1.2)} EXP・+${Math.round(fMin*0.6)} G・${a.n} +${Math.ceil(fMin/15)}・🎫 +1</b><br>修練中切到別的分頁或 App 超過 15 秒就會失敗喔！<br>已累積專注 ${st.focus} 次・${st.focusMin} 分鐘`;
+  $('fInfo').innerHTML=`完成可獲得 <b style="color:var(--gold)">+${Math.round(fMin*1.2)} EXP・+${Math.round(fMin*0.6)} G・${a.n} +${Math.ceil(fMin/15)}・挑戰券 +1</b><br>修練中切到別的分頁或 App 超過 15 秒就會失敗喔！<br>已累積專注 ${st.focus} 次・${st.focusMin} 分鐘`;
 }
 function startFocus(){
   focusRun={end:Date.now()+fMin*60000,min:fMin,type:fType,hiddenAt:0,iv:0};
@@ -497,7 +596,7 @@ function endFocus(ok,reason){
     const c=state.char,exp=Math.round(f.min*1.2),g=Math.round(f.min*0.6),at=TYPES[f.type].attr,ap=Math.ceil(f.min/15);
     const up=gainExp(exp);c.gold+=g;c.attrs[at]+=ap;state.tickets++;state.stats.focus++;state.stats.focusMin+=f.min;
     log('focus',`專注修練 ${f.min} 分鐘（${TYPES[f.type].label}）+${exp} EXP`);commit();
-    modal(`<h2>🍅 修練完成！</h2><p>你專注了 <b>${f.min}</b> 分鐘，太強了！<br>+${exp} EXP・+${g} G・${ATTRS[at].n} +${ap}・🎫 +1</p>`,[{t:'繼續加油',fn:()=>{if(up)celebrate()}}]);
+    modal(`<h2>🍅 修練完成！</h2><p>你專注了 <b>${f.min}</b> 分鐘，太強了！<br>+${exp} EXP・+${g} G・${ATTRS[at].n} +${ap}・挑戰券 +1</p>`,[{t:'繼續加油',fn:()=>{if(up)celebrate()}}]);
   }else{
     log('focus',`專注修練中斷（${reason||'放棄'}）`);commit();
     modal(`<h2>修練中斷</h2><p>${reason||'你放棄了這次修練。'}<br>沒關係，休息一下再挑戰！</p>`,[{t:'好'}]);
@@ -515,6 +614,7 @@ function toast(html,action){
   const box=$('toasts');
   if(action)box.querySelectorAll('.toast.act').forEach(t=>t.remove());
   while(box.children.length>=3)box.firstElementChild.remove();
+  html=html.replace(/^[\p{Extended_Pictographic}\uFE0F]+\s*/u,'◆ ');
   const el=document.createElement('div');el.className='toast'+(action?' act':'');el.innerHTML=`<span>${html}</span>`;
   if(action){const b=document.createElement('button');b.className='btn sm ghost';b.textContent=action.label;b.onclick=()=>{action.fn();el.remove()};el.appendChild(b)}
   box.appendChild(el);setTimeout(()=>el.remove(),action?6000:3200);
@@ -536,16 +636,16 @@ function modal(html,buttons){
   const bg=document.createElement('div');bg.className='modal-bg';
   bg.innerHTML=`<div class="panel modal">${html}<div class="mbtns"></div></div>`;
   const box=bg.querySelector('.mbtns');
-  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.cls||'');el.textContent=b.t;el.onclick=()=>{if(b.fn&&b.fn()===false)return;bg.remove()};box.appendChild(el)});
-  document.body.appendChild(bg);hydrate(bg);return bg;
+  buttons.forEach(b=>{const el=document.createElement('button');el.className='btn '+(b.cls||'');el.textContent=b.t;el.onclick=()=>{if(bg.inert||b.fn&&b.fn()===false)return;bg.inert=true;WORLD_UI.effect(bg.firstElementChild,bg.dataset.mood,false,()=>bg.remove())};box.appendChild(el)});
+  document.body.appendChild(bg);hydrate(bg);WORLD_UI.modal(bg);return bg;
 }
 function createCharacter(){
   let hero='knight_m';
   const bg=modal(`<h2>建立英雄</h2><p>選擇你的英雄，開始把生活變成冒險！<br><small>其他職業會在升級後解鎖</small></p>
-    <div class="heroes" id="newHeroes" style="margin-bottom:14px">${HEROES.map(h=>`<button class="hopt ${h.id===hero?'on':''}" data-h="${h.id}" ${h.lv>1?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${h.lv>1?'🔒 Lv.'+h.lv:h.perk}</small></button>`).join('')}</div>
+    <div class="heroes" id="newHeroes" style="margin-bottom:14px">${HEROES.map(h=>`<button class="hopt ${h.id===hero?'on':''}" data-h="${h.id}" ${h.lv>1?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${h.lv>1?'Lv.'+h.lv:h.perk}</small></button>`).join('')}</div>
     <input id="nm" placeholder="角色名稱" maxlength="12" style="width:100%;margin-bottom:12px;text-align:center">`,
     [{t:'開始冒險 ▶',fn:()=>{const n=bg.querySelector('#nm').value.trim();if(!n){bg.querySelector('#nm').focus();return false}
-      state=newState(n,hero);applySettings();commit();toast('🚩 冒險開始！跟著發光腳印走到任務告示板')}}]);
+      state=newState(n,hero);applySettings();commit();toast('▶ 冒險開始！跟著發光腳印走到任務告示板')}}]);
   bg.querySelector('#newHeroes').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;hero=b.dataset.h;bg.querySelectorAll('#newHeroes .hopt').forEach(x=>x.classList.toggle('on',x===b))};
   setTimeout(()=>bg.querySelector('#nm').focus(),50);
 }
@@ -555,17 +655,41 @@ const SHEETS={quests:{t:'任務告示板',n:'knight_f'},focus:{t:'修練祭壇�
   shop:{t:'旅行商人',n:'elf_f'},ach:{t:'英靈碑・成就',n:null},stats:{t:'冒險日誌',n:'wizard_f'},settings:{t:'篝火・休息',n:null}};
 let sheetOpen=null;
 function openSheet(v){
+  const bg=$('sheetBg');
+  if(sheetOpen===v&&!bg.classList.contains('sinking'))return;
+  monumentMotion?.cancel();bg.classList.remove('sinking');
+  bg.classList.toggle('memorial',v==='ach');
   sheetOpen=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
-  $('sheetTitle').textContent=SHEETS[v].t;$('sheetNpc').innerHTML=SHEETS[v].n?sprHTML(SHEETS[v].n+'_idle_anim_f1',2):'';
-  $('sheetBg').classList.remove('hidden');render();$('sheetBody').scrollTop=0;AUDIO.play('book_open',0.7);AUDIO.muffle(true);
+  $('sheetTitle').textContent=({focus:'專注祭壇',camp:'設施建造',settings:'篝火休息'})[v]||SHEETS[v].t;$('sheetNpc').innerHTML=SHEETS[v].n?sprHTML(SHEETS[v].n+'_idle_anim_f1',2):'';
+  $('sheetBg').classList.remove('hidden');render();$('sheetBody').scrollTop=0;AUDIO.muffle(true);
+  if(document.activeElement!==$('sheetClose'))returnFocus=document.activeElement;
+  WORLD_UI.present(v);
+  if(v==='ach'){
+    $('sheetTitle').innerHTML='英靈碑<span>・成就</span>';
+    drawMonument();moveMonument(true);
+    $('sheetClose').focus({preventScroll:true})
+  }
 }
-function closeSheet(){if(!sheetOpen)return;sheetOpen=null;$('sheetBg').classList.add('hidden');AUDIO.play('book_close',0.5);AUDIO.muffle(false)}
+function closeSheet(){
+  if(!sheetOpen||$('sheetBg').classList.contains('sinking'))return;
+  if(sheetOpen==='ach'){
+    $('sheetBg').classList.add('sinking');AUDIO.muffle(false);moveMonument(false);return
+  }
+  const bg=$('sheetBg'),key=sheetOpen;
+  bg.classList.add('sinking');AUDIO.muffle(false);
+  WORLD_UI.effect(bg.firstElementChild,key,false,()=>{
+    if(sheetOpen!==key||!bg.classList.contains('sinking'))return;
+    bg.classList.add('hidden');bg.classList.remove('sinking');sheetOpen=null;
+    returnFocus?.focus({preventScroll:true});returnFocus=null
+  })
+}
 function applySettings(){const st=state.settings;AUDIO.set.music=st.music/100;AUDIO.set.sfx=st.sfx/100;AUDIO.apply()}
 function bindUI(){
+  WORLD_UI.init();
   $('sheetClose').onclick=closeSheet;
   $('sheetBg').addEventListener('mousedown',e=>{if(e.target===$('sheetBg'))closeSheet()});
   setTouch(TOUCH);if(canFS())$('fsBtn').hidden=false;$('fsBtn').onclick=toggleFS;
-  $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();$('muteBtn').textContent=AUDIO.set.mute?'🔇':'🔊'};
+  $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();WORLD_UI.sync();if(!AUDIO.set.mute)AUDIO.play('confirm',.3)};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
   bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);$('optGfx').addEventListener('change',e=>{state.settings.gfx=e.target.value;if(e.target.value==='auto')delete state.settings.gfxAuto;save();GFX.refresh();GFX.settle()});bindSet('optVib','vib','change',el=>el.checked);

@@ -13,12 +13,12 @@ function makeLoader(){
   if(state)applySettings();
   if(state)$('saveLabel').textContent=state.char.name+' · Lv.'+state.char.level+'　已存檔';
   $('hubWrap').inert=true;
-  $('lqGuide').onclick=()=>help.showModal();
+  $('lqGuide').onclick=()=>{help.showModal();WORLD_UI.effect(help,'stats',true)};
   full.hidden=!canFS();full.onclick=toggleFS;
   audio.onclick=()=>{
     music=!music;AUDIO.unlock();AUDIO.set.mute=!music;AUDIO.apply();
     if(music)AUDIO.music('hub');
-    setButton(audio,music,music?'關閉音樂':'開啟音樂');
+    setButton(audio,music,music?'關閉音樂':'開啟音樂');WORLD_UI.sync();
   };
   $('petCat').onclick=()=>{
     pet=time;if(music)AUDIO.play('pickup',.45);
@@ -123,7 +123,7 @@ function makeLoader(){
     },
     finish(){
       session.abort();cancelAnimationFrame(frame);el.inert=true;$('hubWrap').inert=false;
-      if(music===false)$('muteBtn').textContent='🔇';
+      WORLD_UI.sync();
       AUDIO.play('confirm',.5);el.classList.add('out');setTimeout(()=>el.remove(),470)
     }
   }

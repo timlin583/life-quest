@@ -319,7 +319,7 @@ const HUB=(()=>{
   cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){touch.mx=t.clientX;touch.my=t.clientY}},{passive:false});
   cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id){touch.on=false;if(Math.hypot(touch.mx-touch.ox,touch.my-touch.oy)<10){if(inDlg(t.clientX,t.clientY)){interact();return}const w=toWorld(t.clientX,t.clientY),s=stationAt(w);if(s)goTo(s.x,s.y+12,s);else goTo(w.x,w.y)}}});
   let padA=false;
-  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;AUDIO.play('page',0.6);if(near.id==='train')return trainModal();openSheet(near.id)}
+  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;if(near.id==='train')return trainModal();openSheet(near.id)}
   function trainModal(){const done=!!state.dungeon.cleared.tut;
     modal(`<h2>⚔ 新兵訓練場</h2><p>教官格雷：「${done?'又來複習啦？隨時歡迎。':'菜鳥！進地牢之前，先在這裡把基本功練好！'}」<br><br>
       10 個課題：移動、攻擊、連擊、蓄力重擊、翻滾、格擋、完美彈反、閃避紅光、戰技與補血、實戰。<br>每完成一個課題，下一間的門才會打開。<b>不消耗挑戰券</b>${done?'。':`；首次完成 +${TRAIN.reward.exp} EXP・+${TRAIN.reward.gold} G・🎫 挑戰券 +1，並解鎖 1-1。`}</p>`,
@@ -421,7 +421,7 @@ const HUB=(()=>{
     const ck=1-Math.exp(-dt*7);cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*ck;cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*ck;
     // 環境音：瀑布／河流音量跟距離走；白天有鳥叫；營火劈啪
     const dW=Math.hypot(P.x-(WF.x0+1.5)*T,P.y-4*T);let dR=999;for(const w of waterTiles){const d=Math.hypot(P.x-w.x-8,P.y-w.y-8);if(d<dR)dR=d}
-    AUDIO.ambient('river',Math.max(0.15*Math.max(0,1-dR/240),0.9*Math.max(0,1-dW/260)));
+    AUDIO.ambient('river',0.5*Math.max(0.15*Math.max(0,1-dR/240),0.9*Math.max(0,1-dW/260)));
     AUDIO.ambient('fire',0.7*Math.max(0,1-Math.hypot(P.x-tx_(16),P.y-ty_(13))/120));
     AUDIO.ambient('dungeon',0);
     birdT-=dt;if(birdT<=0){birdT=rnd(4,10);if(DL.night<0.3)AUDIO.ambient('birds',0.35,0.2),setTimeout(()=>AUDIO.ambient('birds',0,0.6),1800)}
@@ -586,19 +586,19 @@ const HUB=(()=>{
     ctx.globalAlpha=1}
   function drawHUD(t,DL){
     if(!state)return;const c=state.char,y0=H-44;
-    ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0,140,38);ctx.strokeStyle='#4a3f58';ctx.lineWidth=1;ctx.strokeRect(6.5,y0+.5,139,37);
+    WORLD_UI.frame(ctx,6,y0,140,38);
     spr(ctx,fr(c.hero+'_idle',t,6),10,y0+3);
-    ptext(ctx,c.name,30,y0+12,{ol:null});ptext(ctx,'Lv.'+c.level,140,y0+12,{align:'right',grad:['#ffe9a0','#f2c14e'],ol:null});
-    const bar=(y,k,col)=>{ctx.fillStyle='#0a080d';ctx.fillRect(30,y,108,4);ctx.fillStyle=col;ctx.fillRect(30,y,Math.round(108*Math.max(0,Math.min(1,k))),4)};
+    ptext(ctx,Array.from(c.name).length>6?Array.from(c.name).slice(0,6).join('')+'…':c.name,30,y0+12,{ol:null});ptext(ctx,'Lv.'+c.level,140,y0+12,{align:'right',grad:['#ffe9a0','#f2c14e'],ol:null});
+    const bar=(y,k,col)=>{ctx.fillStyle='#0a080d';ctx.fillRect(30,y,108,4);ctx.fillStyle=col;const amount=Math.round(108*Math.max(0,Math.min(1,k)));ctx.fillRect(30,y,amount,4);ctx.fillStyle='#ffffff55';ctx.fillRect(30,y,amount,1)};
     bar(y0+16,c.hp/c.maxHp,'#e2484a');bar(y0+22,c.exp/needExp(c.level),'#4fa4e0');
-    spr(ctx,fr('coin',t,8),31,y0+27);ptext(ctx,c.gold+'',42,y0+34,{c:'#ffd84a',ol:null});ptext(ctx,'🎫 '+state.tickets,138,y0+34,{align:'right',ol:null});
-    const d=new Date(),cy_=TOUCH?Math.round(62*W/(cv.getBoundingClientRect().width||W))+10:18;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,TOUCH?W-8:W-30,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
+    spr(ctx,fr('coin',t,8),31,y0+27);ptext(ctx,c.gold+'',42,y0+34,{c:'#ffd84a',ol:null});ptext(ctx,'券 '+state.tickets,138,y0+34,{align:'right',ol:null});
+    const d=new Date(),cy_=Math.round(62*W/(cv.getBoundingClientRect().width||W))+12;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-8,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
     if(state.settings.fps){ctx.textAlign='left';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(4,4,58,14);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',8,15)}
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
     if(hintA>0.02&&!near){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText(TOUCH?'點地面移動・點人物對話':'WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
     const gtxt=!state.flags.board?'▶ 跟著發光腳印，去任務告示板看看':!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?'▶ 到西南邊的訓練場找教官，完成新兵訓練':null;
-    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=6;
+    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=gx<Math.ceil(119*W/(cv.getBoundingClientRect().width||W))?cy_+6:6;
       ctx.fillStyle='#5a2a1a';ctx.fillRect(gx-6,gy+3,8,14);ctx.fillRect(gx+gw-2,gy+3,8,14);ctx.fillStyle='#0a080d';ctx.fillRect(gx-6,gy+9,3,3);ctx.fillRect(gx+gw+3,gy+9,3,3);
       ctx.fillStyle='#8a3a24';ctx.fillRect(gx,gy,gw,17);ctx.fillStyle='#b04a2a';ctx.fillRect(gx,gy,gw,2);ctx.fillStyle='#5a2a1a';ctx.fillRect(gx,gy+15,gw,2);
       ptext(ctx,gtxt,W/2,gy+13,{align:'center',grad:['#fff3c0','#f2c14e'],shadow:false,ol:'#3a160c'})}

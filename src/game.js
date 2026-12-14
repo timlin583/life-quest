@@ -80,10 +80,10 @@ function startDungeon(lid){
   /* ---------- DOM ---------- */
   document.body.classList.add('infight');
   const bg=document.createElement('div');bg.className='fight-bg';
-  bg.innerHTML=`<div class="fight"><canvas width="${W}" height="${H}"></canvas><div class="rotate-hint">📱 手機橫放更好玩・左半邊拖曳移動</div></div>
+  bg.innerHTML=`<div class="fight"><canvas width="${W}" height="${H}"></canvas><div class="rotate-hint">手機橫放更好玩・左半邊拖曳移動</div></div>
     <button class="btn sm ghost fight-quit" data-q>⏸ 暫停</button><div class="pause hidden"><div class="panel"><h2>暫停</h2><p class="muted">${TOUCH?'⚔ 攻擊（自動瞄準）・按住 ⚡ 蓄力重擊・按住 🛡 格擋（出手瞬間按＝彈反）<br>💨 翻滾・✦ 戰技・🧪 元素瓶・◎ 鎖定・左半邊拖曳移動':`左鍵 攻擊・Shift＋左鍵／F 蓄力重擊・右鍵 格擋（出手瞬間按＝彈反）<br>空白鍵 翻滾・Q 戰技・E 元素瓶・滾輪／1-4 換武器・Tab 鎖定・M 地圖`}</p><button class="btn" data-resume>繼續戰鬥</button><button class="btn red" data-leave>撤退回營地</button></div></div>
     <div class="tpad"><button data-t="light" class="b-atk"><i>⚔</i><span>攻擊</span></button><button data-t="roll" class="b-roll"><i>💨</i><span>翻滾</span></button><button data-t="block" class="b-blk"><i>🛡</i><span>格擋</span></button><button data-t="heavy" class="b-hvy"><i>⚡</i><span>重擊</span></button><button data-t="art" class="b-art"><i>✦</i><span>戰技</span><em class="cd"></em></button><button data-t="drink" class="b-drk"><i>🧪</i><span>喝藥</span><b>3</b></button><button data-t="lock" class="b-lock"><i>◎</i></button></div>`;
-  document.body.appendChild(bg);
+  document.body.appendChild(bg);WORLD_UI.fight(bg);
   const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
   const LT=makeLight(),vig=document.createElement('canvas');
   const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
@@ -155,7 +155,14 @@ function startDungeon(lid){
     b.addEventListener('touchstart',down,{passive:false});b.addEventListener('touchend',up);b.addEventListener('mousedown',down);b.addEventListener('mouseup',up)});
   const pauseEl=bg.querySelector('.pause'),tb=k=>bg.querySelector('.tpad .b-'+k),tArt=tb('art'),tDrk=tb('drk'),tRoll=tb('roll'),tHvy=tb('hvy'),tLock=tb('lock');let tpSnap='';
   function syncPad(){if(!TOUCH)return;const k=[P.artT>0?(P.artT/S.artCd).toFixed(2):0,P.flasks,P.st<=0,!!P.lock].join();if(k===tpSnap)return;tpSnap=k;tArt.style.setProperty('--cd',P.artT>0?P.artT/S.artCd:0);tDrk.querySelector('b').textContent=P.flasks;tDrk.classList.toggle('off',P.flasks<=0);tRoll.classList.toggle('off',P.st<=0);tHvy.classList.toggle('off',P.st<=0);tLock.classList.toggle('on',!!P.lock)}
-  function togglePause(){if(run.phase!=='play'&&run.phase!=='cine'&&!paused)return;paused=!paused;pauseEl.classList.toggle('hidden',!paused);AUDIO.muffle(paused);if(paused){for(const k in keys)keys[k]=false;mouseL=false;blockUp()}}
+  function togglePause(){if(run.phase!=='play'&&run.phase!=='cine'&&!paused)return;if(pauseEl.dataset.closing)return;
+    if(paused){
+      pauseEl.dataset.closing='1';
+      WORLD_UI.effect(pauseEl.firstElementChild,'pause',false,()=>{
+        delete pauseEl.dataset.closing;paused=false;pauseEl.classList.add('hidden');AUDIO.muffle(false)
+      });return
+    }
+    paused=true;pauseEl.classList.remove('hidden');WORLD_UI.effect(pauseEl.firstElementChild,'pause',true);AUDIO.muffle(true);if(paused){for(const k in keys)keys[k]=false;mouseL=false;blockUp()}}
   bg.querySelector('[data-q]').onclick=togglePause;bg.querySelector('[data-resume]').onclick=togglePause;bg.querySelector('[data-leave]').onclick=()=>{paused=false;quit()};
   function quit(){if(run.phase==='play'||run.phase==='cine')finish(false,true)}
   function pollPad(){const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g&&g.connected):null;if(!gp)return null;
@@ -829,7 +836,7 @@ function startDungeon(lid){
     ctx.font='11px Cubic11';
     const low=P.hp/S.hp<0.3;const A=Math.max(run.hudA,low?1:0,P.st<S.stamina-1?0.85:0);
     if(A>0.01){ctx.globalAlpha=A;const x0=TOUCH?12:W-118,y0=TOUCH?12:H-44;
-      ctx.fillStyle='rgba(10,8,13,.55)';ctx.fillRect(x0-6,y0-6,118,42);
+      WORLD_UI.frame(ctx,x0-6,y0-6,116,41,'#ad7454');
       spr(ctx,'heart_full',x0-2,y0-3);bar(x0+12,y0-1,86,5,P.hp/S.hp,low?(Math.floor(run.time*4)%2?'#ff3b4b':'#a02020'):'#e2484a');
       bar(x0+12,y0+8,Math.min(86,56+S.stamina*0.2),3,P.st/S.stamina,'#6cc552',P.stLag/S.stamina);
       spr(ctx,'flask_big_red',x0-4,y0+12);ctx.textAlign='left';ctx.fillStyle='#f1e7d6';ctx.fillText('×'+P.flasks,x0+11,y0+25);
@@ -841,8 +848,8 @@ function startDungeon(lid){
     if(boss&&boss.active&&!boss.dead){const bw=Math.min(196,W-140),bx=Math.round(W/2-bw/2-(TOUCH?0:34)),by=TOUCH?24:H-16;ctx.textAlign='left';ctx.fillStyle='#f1e7d6';ctx.fillText(boss.name+(boss.rage?'　·　第二階段':''),bx,by-5);
       bar(bx,by,bw,4,boss.hp/boss.max,boss.rage?'#ff3b4b':'#c0303a');ctx.fillStyle='#0a080d';ctx.fillRect(bx,by+6,bw,2);ctx.fillStyle=boss.bal>=100?'#ffd84a':'#e8c24a';ctx.fillRect(bx,by+6,Math.round(bw*(boss.bal||0)/100),2)}
     // 小地圖
-    if(!TUT&&(run.mapT>0||run.mapOn)){const mw=12,mh=8,ox=TOUCH?Math.round(W/2-2*(mw+4)):W-6-4*(mw+4),oy=8,al=run.mapOn?1:Math.min(1,run.mapT*2);ctx.globalAlpha=al;
-      ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(ox-4,oy-4,4*(mw+4)+4,3*(mh+4)+4);
+    if(!TUT&&(run.mapT>0||run.mapOn)){const mw=12,mh=8,ox=TOUCH?Math.round(W/2-2*(mw+4)):W-6-4*(mw+4),oy=TOUCH?8:Math.ceil(60*W/(cv.clientWidth||W))+5,al=run.mapOn?1:Math.min(1,run.mapT*2);ctx.globalAlpha=al;
+      WORLD_UI.frame(ctx,ox-4,oy-4,4*(mw+4)+4,3*(mh+4)+4,'#95846c');
       rooms.forEach(r=>{const known=r.seen||r.links.some(i=>rooms[i].seen);if(!known)return;
         r.links.forEach(i=>{const o=rooms[i];if(o.i<r.i)return;ctx.fillStyle='#5a4e6e';const ax=ox+r.gx*(mw+4)+mw/2,ay=oy+r.gy*(mh+4)+mh/2,bx=ox+o.gx*(mw+4)+mw/2,by=oy+o.gy*(mh+4)+mh/2;ctx.fillRect(Math.min(ax,bx)-1,Math.min(ay,by)-1,Math.abs(bx-ax)+2,Math.abs(by-ay)+2)})});
       rooms.forEach(r=>{const known=r.seen||r.links.some(i=>rooms[i].seen);if(!known)return;const x=ox+r.gx*(mw+4),y=oy+r.gy*(mh+4);
@@ -850,7 +857,7 @@ function startDungeon(lid){
     // 訓練場課題面板
     if(TUT&&tut.i>=0){const st=TSTAGES[tut.i],lines=st.g.length?st.g.map((g,j)=>[`${tut.prog[j]>=g[1]?'✔':'・'} ${g[2]}`,`${Math.min(tut.prog[j],g[1])}／${g[1]}`,tut.prog[j]>=g[1]]):[['・ 擊敗所有哥布林','',false]];
       const sd=TOUCH&&st.dt?st.dt:st.d;ctx.font='11px Cubic11';const pw=Math.min(W-12,Math.max(150,Math.ceil(ctx.measureText(sd).width)+16)),ph=34+lines.length*13,x0=6,y0=TOUCH?50:6;
-      ctx.fillStyle='rgba(10,8,13,.78)';ctx.fillRect(x0,y0,pw,ph);ctx.strokeStyle=run.tutPing>0?'#ffd84a':'#4a3f58';ctx.lineWidth=1;ctx.strokeRect(x0+.5,y0+.5,pw-1,ph-1);
+      WORLD_UI.frame(ctx,x0,y0,pw,ph,run.tutPing>0?'#ffd84a':'#956856');
       ctx.textAlign='left';ctx.fillStyle='#f2c14e';ctx.fillText(`課題 ${tut.i+1}／${TSTAGES.length}・${st.t}`,x0+8,y0+13);ctx.fillStyle='#d8cfe0';ctx.fillText(sd,x0+8,y0+27);
       lines.forEach(([a,b,ok],i)=>{ctx.fillStyle=ok?'#6cc552':'#f1e7d6';ctx.textAlign='left';ctx.fillText(a,x0+8,y0+42+i*13);ctx.textAlign='right';ctx.fillText(b,x0+pw-8,y0+42+i*13)});ctx.textAlign='left'}
     // 教學提示

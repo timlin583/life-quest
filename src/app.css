@@ -128,7 +128,76 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:15px;cursor:pointer;
 .camp-scene{width:100%;aspect-ratio:176/80;image-rendering:pixelated;background:#000;box-shadow:0 0 0 3px var(--edge);margin-bottom:14px}
 .stars{color:var(--gold);letter-spacing:2px}
 /* ---------- achievements ---------- */
-.ach{opacity:.4;filter:grayscale(1)}.ach.got{opacity:1;filter:none}
+/* 英靈碑 */
+#sheetBg.memorial{background:rgba(5,8,19,.72);padding:16px}
+.memorial .sheet{width:min(1080px,100%);max-height:calc(100dvh - 36px);padding:0;background:#141723;animation:none;box-shadow:0 0 0 3px #0a0b14,0 0 0 5px #a38355,0 0 0 8px #191723,0 20px 60px #000a}
+.memorial .sheet-head{position:relative;isolation:isolate;margin:0;min-height:clamp(90px,16vh,142px);padding:14px 22px;overflow:hidden;border-bottom:3px solid #a98954;background:#11192c}
+#monument{display:none}
+.memorial #monument{display:block;position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;width:auto;min-width:100%;z-index:-2;image-rendering:pixelated}
+.memorial .sheet-head{flex-shrink:0}
+.memorial .sheet-head:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101528 0%,#101528bd 23%,transparent 42%,transparent 63%,#101528b0)}
+.memorial #sheetNpc{display:none}
+.memorial #sheetTitle{font:clamp(23px,3vw,34px) Cubic11,sans-serif;color:#ffe19a;letter-spacing:2px;text-shadow:0 3px #744324,2px 5px #070d19}
+.memorial #sheetClose{color:#ffebbd;background:#1a1a2ef0;border:2px solid #aa8b61;box-shadow:0 3px #090b13;font:15px Cubic11;padding:9px 12px}
+.memorial #sheetClose:focus-visible{outline:2px solid #ffe5a3;outline-offset:3px}
+.memorial #sheetClose:hover{background:#514137}
+.memorial #sheetBody{padding:0;overscroll-behavior:contain;scrollbar-color:#6b7388 #121320;scrollbar-width:thin}
+.memorial #v-ach{animation:none}
+.insignia{display:flex;align-items:center;gap:14px;padding:14px 18px;color:#d8dfeb;font:16px Cubic11;background:#1e2333;border-bottom:2px solid #080b15}
+#achCount{color:#ffe09b;white-space:nowrap}
+#runes{display:flex;gap:3px;flex:1;max-width:330px}
+#runes i{height:10px;flex:1;background:#373e55;box-shadow:inset 0 2px #0c1020}
+#runes .lit{background:#6ae3cb;box-shadow:inset 0 2px #baffeb,0 0 6px #58e4d84d}
+.bounty{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px}
+.bounty b{font-weight:normal;color:#ffce70}
+#achList{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:15px;margin:0}
+.seal{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:9px 10px;padding:12px;position:relative;background:linear-gradient(115deg,#2c3146,#242739);border:2px solid #41475e;box-shadow:0 2px #080a13,inset 0 2px #ffffff08}
+.relic{display:grid;place-items:center;height:50px;background:radial-gradient(#30394f,#15192a);box-shadow:inset 0 2px #0d101e,0 2px #484c63}
+.relic canvas{filter:drop-shadow(0 2px #101120)}
+.inscription{font-size:13px;color:#c1cbe0;line-height:1.5}
+.inscription strong{display:block;color:#fff1d3;font:18px/1.55 Cubic11,sans-serif}
+.seal-state{grid-column:1/-1;display:flex;align-items:center;gap:9px;color:#c2cbe0;font:13px/16px Cubic11}
+.seal-lock{display:block;width:12px;height:8px;background:#a6b3cc;position:relative;margin:4px 1px 0}
+.seal-lock:before{content:"";position:absolute;bottom:100%;left:2px;width:4px;height:4px;border:2px solid #a6b3cc;border-bottom:0}
+.seal-lock:after{content:"";position:absolute;left:5px;top:2px;width:2px;height:4px;background:#272b40}
+.seal-state i{height:5px;flex:1;background:#101421;box-shadow:0 1px #41485b}
+.seal-state b{display:block;background:#7ecbc9;height:100%}
+.earned{border-color:#c59951;background:linear-gradient(120deg,#45382c,#2e2b35)}
+.earned .relic{background:radial-gradient(#855d2d,#2f2227);box-shadow:inset 0 2px #201725,0 2px #785734}
+.earned strong,.earned .seal-state{color:#ffda83}
+.earned .seal-state{justify-content:space-between}
+.earned time{color:#e1d1b8}
+@keyframes kindle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes runeLight{0%{filter:brightness(.55)}58%{filter:brightness(1.42)}100%{filter:none}}
+@media(prefers-reduced-motion:no-preference){
+ .memorial:not(.sinking) #monument{animation:runeLight .62s ease-out}
+ .memorial:not(.sinking) .seal{animation:kindle .22s calc(.09s + var(--i)*.012s) backwards}
+}
+@media(max-width:980px){#achList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:735px){
+ #achList{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:7px}
+ .memorial .sheet-head{min-height:82px;padding:10px}
+ .memorial #sheetTitle{font-size:19px;line-height:1.25;white-space:nowrap}
+ .memorial #sheetTitle span{display:none}
+ .memorial #sheetClose{margin-left:auto;padding:8px;font-size:14px}
+ .memorial #sheetClose small{display:none}
+ .insignia{padding:11px 10px;gap:6px;font-size:14px}
+ .bounty{font-size:12px;gap:4px}
+ #runes{gap:1px}
+ .seal{padding:8px;gap:6px;grid-template-columns:36px 1fr}
+ .inscription{font-size:12px}.inscription strong{font-size:16px}
+ .relic{height:46px}
+ .seal-state{font-size:12px;gap:5px}
+}
+@media(max-width:510px){
+ .seal{display:flex;flex-direction:column;text-align:center}
+ .relic{width:100%}.seal-state{width:100%;margin-top:auto}
+ .insignia{flex-wrap:wrap}#runes{order:3;flex-basis:100%;max-width:none}
+}
+@media(max-width:355px){.earned .seal-state{flex-direction:column;gap:1px;white-space:nowrap}}
+@media(max-height:500px){.memorial .sheet-head{min-height:74px;padding-block:6px}.insignia{padding-block:8px}}
+
+
 /* ---------- stats ---------- */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}

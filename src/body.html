@@ -51,15 +51,15 @@
 </div>
 
 <div id="sheetBg" class="hidden">
-  <div class="panel sheet">
-    <div class="sheet-head"><span id="sheetNpc"></span><h2 id="sheetTitle"></h2><button class="btn sm ghost" id="sheetClose">✕ 關閉 <small>Esc</small></button></div>
+  <div class="panel sheet" role="dialog" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><canvas id="placeArt" width="320" height="44" aria-hidden="true"></canvas><canvas id="monument" width="360" height="48" aria-hidden="true"></canvas><span id="sheetNpc"></span><h2 id="sheetTitle"></h2><span id="balance"></span><button class="btn sm ghost" id="sheetClose">✕ 關閉 <small>Esc</small></button></div>
     <div id="sheetBody">
       <!-- 任務 -->
       <div class="view" id="v-quests">
         <form id="addForm">
           <div class="addform">
             <input name="title" placeholder="新增任務，例如：寫資料庫作業" maxlength="40" required>
-            <select name="type"><option value="study">📘 學業</option><option value="sport">💪 運動</option><option value="life">🏠 生活</option><option value="social">💬 社交</option></select>
+            <select name="type"><option value="study">學業</option><option value="sport">運動</option><option value="life">生活</option><option value="social">社交</option></select>
             <select name="diff"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select>
           </div>
           <div class="addform2">
@@ -79,7 +79,7 @@
             <div class="timer" id="fTimer">25:00</div>
             <div id="fSetup">
               <div class="opts" id="fMins"><button class="opt" data-m="15">15 分</button><button class="opt on" data-m="25">25 分</button><button class="opt" data-m="45">45 分</button><button class="opt" data-m="60">60 分</button></div>
-              <div class="opts" id="fType"><button class="opt on" data-t="study">📘 學業</button><button class="opt" data-t="sport">💪 運動</button><button class="opt" data-t="life">🏠 生活</button><button class="opt" data-t="social">💬 社交</button></div>
+              <div class="opts" id="fType"><button class="opt on" data-t="study">學業</button><button class="opt" data-t="sport">運動</button><button class="opt" data-t="life">生活</button><button class="opt" data-t="social">社交</button></div>
               <div style="text-align:center"><button class="btn big" id="fStart">▶ 開始修練</button></div>
             </div>
             <div id="fRunning" style="display:none;text-align:center">
@@ -94,22 +94,26 @@
       <div class="view" id="v-dungeon">
         <div class="cstats" id="cStats"></div>
         <div id="levelList"></div>
-        <div class="keys">
-          🖱 <b>左鍵</b> 攻擊（朝游標方向，連按連段）　<b>Shift＋左鍵</b>／<kbd>F</kbd> 按住蓄力重擊　<b>右鍵</b> 按住格擋，<b>敵人出手瞬間按下＝完美彈反</b>，彈反後再按左鍵處決<br>
-          ⌨ <kbd>WASD</kbd> 移動　<kbd>空白鍵</kbd> 翻滾（無敵）　<kbd>Q</kbd> 戰技・一閃　<kbd>E</kbd> 元素瓶　<kbd>滾輪</kbd>／<kbd>1-4</kbd> 換武器　<kbd>Tab</kbd> 鎖定　<kbd>Esc</kbd> 暫停<br>
-          🎮 支援手把：左搖桿移動、右搖桿瞄準、RB 攻擊、RT 重擊、LB 格擋、A 翻滾、X 戰技、B 喝藥<br>
-          👁 白光＋「!」＝可格擋可彈反；<b style="color:#ff7a6a">紅光＋「!!」</b>＝只能翻滾躲開。
-        </div>
+        <details class="keys"><summary>操作與戰鬥提示</summary>
+          <b>左鍵</b> 攻擊（朝游標方向，連按連段）　<b>Shift＋左鍵</b>／<kbd>F</kbd> 按住蓄力重擊　<b>右鍵</b> 按住格擋，<b>敵人出手瞬間按下＝完美彈反</b>，彈反後再按左鍵處決<br>
+          <kbd>WASD</kbd> 移動　<kbd>空白鍵</kbd> 翻滾（無敵）　<kbd>Q</kbd> 戰技・一閃　<kbd>E</kbd> 元素瓶　<kbd>滾輪</kbd>／<kbd>1-4</kbd> 換武器　<kbd>Tab</kbd> 鎖定　<kbd>Esc</kbd> 暫停<br>
+          支援手把：左搖桿移動、右搖桿瞄準、RB 攻擊、RT 重擊、LB 格擋、A 翻滾、X 戰技、B 喝藥<br>
+          白光＋「!」＝可格擋可彈反；<b style="color:#ff7a6a">紅光＋「!!」</b>＝只能翻滾躲開。
+        </details>
       </div>
       <!-- 營地 -->
       <div class="view" id="v-camp">
-        <canvas id="campScene" class="camp-scene" width="176" height="80"></canvas>
+        <div class="blueprint"><canvas id="campScene" class="camp-scene" width="176" height="80"></canvas><div id="works"></div></div>
         <div class="grid" id="campList"></div>
       </div>
       <!-- 商店 -->
-      <div class="view" id="v-shop"><div id="shopList"></div></div>
+      <div class="view" id="v-shop"><div id="shopList"><section id="stock0"></section><section id="stock1"></section><section id="stock2"></section></div></div>
       <!-- 成就 -->
-      <div class="view" id="v-ach"><div class="muted" id="achCount" style="margin-bottom:10px"></div><div class="grid" id="achList"></div></div>
+      <div class="view" id="v-ach">
+        <div class="insignia">已解鎖 <span id="achCount"></span><div id="runes" aria-hidden="true"></div>
+          <span class="bounty">每項解鎖獎勵 <canvas class="spr" data-spr="coin_anim_f0" data-sc="2" aria-hidden="true"></canvas><b>30 G</b></span>
+        </div>
+        <ul id="achList"></ul></div>
       <!-- 紀錄 -->
       <div class="view" id="v-stats">
         <div class="herocard">
@@ -138,7 +142,7 @@
         <div class="row"><h3>戰鬥輔助</h3>
           <label class="chk"><input type="checkbox" id="optAssist"> 輔助模式（彈反判定放寬到 0.25 秒、敵人出招變慢）</label>
           <label class="chk"><input type="checkbox" id="optSlow"> 慢動作演出</label>
-          <label class="row-set">🎨 畫質 <select id="optGfx"><option value="auto">自動（依流暢度）</option><option value="high">高（光影、陰影、倒影全開）</option><option value="low">低（關閉陰影、倒影、草叢，降低解析度）</option></select> <small class="muted" id="gfxNow"></small></label>
+          <label class="row-set">畫質 <select id="optGfx"><option value="auto">自動（依流暢度）</option><option value="high">高（光影、陰影、倒影全開）</option><option value="low">低（關閉陰影、倒影、草叢，降低解析度）</option></select> <small class="muted" id="gfxNow"></small></label>
           <label class="chk"><input type="checkbox" id="optFlash"> 閃光效果</label>
           <label class="chk"><input type="checkbox" id="optFps"> 顯示 FPS（畫面更新率）</label>
           <label class="chk"><input type="checkbox" id="optVib"> 手機震動回饋</label>
