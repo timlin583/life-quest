@@ -1,9 +1,9 @@
 #loader{display:block;max-width:none;margin:0;padding:0;--mid:26%;--unit:min(1vw,1.78vh);position:fixed;inset:0;overflow:hidden;background:#080f25;color:#fff1ca;z-index:300;font:18px Cubic11,sans-serif;transition:opacity .45s;isolation:isolate}
 #loader.out{opacity:0;pointer-events:none}
-#vista,#vista img,#dusk,#actors,#loader:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#vista,#vista img,#dusk,#loader:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #vista{z-index:-2}
 #dusk{image-rendering:pixelated}
-#petCat{pointer-events:auto;position:absolute;width:7%;height:11%;transform:translate(-50%,-85%);opacity:0}
+#petCat{pointer-events:auto;position:absolute;left:68%;top:64%;width:6.5%;height:15%;opacity:0}
 #loader:after{content:"";z-index:-1;background:linear-gradient(0deg,#050918af,transparent 15%),radial-gradient(ellipse 34% 56% at var(--mid) 48%,#05102765,transparent)}
 #loader button{cursor:pointer;border:none;background:none;color:inherit;padding:0;touch-action:manipulation}
 #loader button:focus-visible{outline:3px solid white;outline-offset:5px}
