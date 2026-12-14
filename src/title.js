@@ -120,7 +120,7 @@ function makeLoader(){
     }
 
     ctx.globalAlpha=1;
-    actors.clearRect(495,160,280,235);
+    actors.clearRect(0,0,836,470);
     const pos=drawCompanions(actors,Math.floor(time*48+1e-6)%4320/48,time-pet);
     if(pos){
       target.style.left=(100*pos[0]/836)+'%';
