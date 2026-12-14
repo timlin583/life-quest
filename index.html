@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0a080d">
 <title>Life Quest 像素生活養成器</title>
 <link rel="preload" href="assets/cubic11.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/companions.webp" as="image">
-<link rel="preload" href="assets/dusk.webp" as="image">
+<link rel="preload" href="assets/dusk.png" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 @font-face{font-family:'Cubic11';src:url('assets/cubic11.woff2') format('woff2');font-display:swap}
@@ -277,10 +276,10 @@ body.touch .fight canvas{cursor:default}
 
 #loader{display:block;max-width:none;margin:0;padding:0;--mid:26%;--unit:min(1vw,1.78vh);position:fixed;inset:0;overflow:hidden;background:#080f25;color:#fff1ca;z-index:300;font:18px Cubic11,sans-serif;transition:opacity .45s;isolation:isolate}
 #loader.out{opacity:0;pointer-events:none}
-#vista,#vista img,#dusk,#actors,#loader:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#vista,#vista img,#dusk,#loader:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #vista{z-index:-2}
 #dusk{image-rendering:pixelated}
-#petCat{pointer-events:auto;position:absolute;width:7%;height:11%;transform:translate(-50%,-85%);opacity:0}
+#petCat{pointer-events:auto;position:absolute;left:68%;top:64%;width:6.5%;height:15%;opacity:0}
 #loader:after{content:"";z-index:-1;background:linear-gradient(0deg,#050918af,transparent 15%),radial-gradient(ellipse 34% 56% at var(--mid) 48%,#05102765,transparent)}
 #loader button{cursor:pointer;border:none;background:none;color:inherit;padding:0;touch-action:manipulation}
 #loader button:focus-visible{outline:3px solid white;outline-offset:5px}
@@ -339,15 +338,15 @@ body.touch .fight canvas{cursor:default}
 <body>
 <main id="loader" aria-label="Life Quest">
   <div id="vista">
-    <img src="assets/dusk.webp" alt="" fetchpriority="high">
+    <img src="assets/dusk.png" alt="" fetchpriority="high">
     <canvas id="dusk" width="836" height="470" aria-hidden="true"></canvas>
-    <canvas id="actors" width="1672" height="940" aria-hidden="true"></canvas>
     <button id="petCat" aria-label="摸摸橘貓"></button>
   </div>
   <div class="lq-tools">
     <button id="lqAudio" title="開啟音樂" aria-label="開啟音樂">
       <svg viewBox="0 0 24 24"><path d="M2 9h4V7h2V5h2V3h2v18h-2v-2H8v-2H6v-2H2z"/><path class="off" d="M14 9h2v2h2V9h2V7h2v3h-2v4h2v3h-2v-2h-2v-2h-2v2h-2v-3h2v-1h-2z"/><path class="on" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zm3-5h2v2h2v3h2v8h-2v3h-2v2h-2v-2h2v-3h2V8h-2V5h-2z"/></svg>
     </button>
+    <button id="lqPause" title="暫停動畫" aria-label="暫停動畫"><svg viewBox="0 0 24 24"><path class="off" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="on" d="M6 3v18h3v-2h4v-2h3v-2h3V9h-3V7h-3V5H9V3z"/></svg></button>
     <button id="lqFull" title="切換全螢幕" aria-label="切換全螢幕"><svg viewBox="0 0 24 24"><path d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/></svg></button>
   </div>
   <section class="lq-brand">
@@ -356,7 +355,7 @@ body.touch .fight canvas{cursor:default}
         <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fffffa"/><stop offset=".6" stop-color="#fff3c9"/><stop offset="1" stop-color="#ffce83"/></linearGradient>
         <linearGradient id="honey" x2="0" y2="1"><stop stop-color="#fff3a1"/><stop offset=".54" stop-color="#ffcd52"/><stop offset="1" stop-color="#ff9136"/></linearGradient>
         <path id="life" d="M10 1h7v2h-1v9h4V9h2v5H10v-2h1V3h-1zM23 1h6v2h-1v9h1v2h-6v-2h1V3h-1zM30 1h13v5h-2V4h-6v3h4V6h1v5h-1v-1h-4v2h2v2h-7v-2h1V3h-1zM44 1h13v5h-2V4h-6v2h4V5h1v5h-1V9h-4v3h6v-2h2v4H44v-2h1V3h-1z"/>
-        <path id="quest" fill-rule="evenodd" d="M3 17h9v1h1v1h1v9h-1v1h-1v1h2v1h2v2h-5v-1H9v-2H3v-1H2v-1H1v-9h1v-1h1zM5 20v7h2v-2h2v1h1v-6zM15 17h6v2h-1v8h5v-8h-1v-2h5v2h-1v9h-1v1h-1v1h-8v-1h-1v-1h-1v-9h-1zM30 17h12v5h-2v-2h-5v2h3v-1h1v5h-1v-1h-3v3h5v-2h2v4H30v-2h1v-9h-1zM45 17h9v5h-2v-2h-5v2h6v1h1v1h1v4h-1v1h-1v1H43v-5h2v2h6v-2h-6v-1h-1v-1h-1v-4h1v-1h1zM55 17h12v5h-2v-2h-2v8h1v2h-6v-2h1v-8h-2v2h-2z"/>
+        <path id="quest" fill-rule="evenodd" d="M3 17h9v1h1v1h1v9h-1v1h-1v1h2v1h2v2h-5v-1H9v-2H3v-1H2v-1H1v-9h1v-1h1zM6 20v7h1v-2h2v-5zM15 17h6v2h-1v8h5v-8h-1v-2h5v2h-1v9h-1v1h-1v1h-8v-1h-1v-1h-1v-9h-1zM30 17h12v5h-2v-2h-5v2h3v-1h1v5h-1v-1h-3v3h5v-2h2v4H30v-2h1v-9h-1zM45 17h9v5h-2v-2h-5v2h6v1h1v1h1v4h-1v1h-1v1H43v-5h2v2h6v-2h-6v-1h-1v-1h-1v-4h1v-1h1zM55 17h12v5h-2v-2h-2v8h1v2h-6v-2h1v-8h-2v2h-2z"/>
         <g id="words"><use href="#life"/><use href="#quest"/></g>
       </defs>
       <g stroke="#130d26" stroke-width="2"><use href="#words" y="2"/><use href="#words"/></g>
@@ -585,152 +584,12 @@ const AUDIO=(()=>{
 
 </script>
 <script>
-const COMP_ATLAS={"3.8":[0,0,224,230,11,17],"3.9":[226,0,226,230,9,17],"3.10":[454,0,227,230,8,16],"3.11":[683,0,230,229,5,16],"3.12":[915,0,230,227,5,17],"3.13":[1147,0,255,227,1,17],"3.7":[1404,0,220,225,15,17],"3.14":[1626,0,256,225,0,17],"3.0":[0,232,183,224,53,16],"3.19":[185,232,224,224,11,16],"3.20":[411,232,225,224,11,17],"3.22":[638,232,223,224,12,16],"3.1":[863,232,170,223,66,16],"3.2":[1035,232,179,223,56,16],"3.3":[1216,232,196,223,39,17],"3.4":[1414,232,207,223,28,16],"3.5":[1623,232,213,223,22,17],"3.6":[0,458,217,223,18,16],"3.15":[219,458,256,223,0,17],"3.16":[477,458,256,223,0,17],"3.17":[735,458,235,223,0,17],"3.18":[972,458,229,223,6,18],"3.21":[1203,458,225,223,10,17],"3.23":[1430,458,222,223,13,17],"4.8":[1654,458,232,222,12,19],"4.9":[0,683,226,222,18,19],"5.22":[228,683,200,222,44,18],"5.23":[430,683,200,222,44,18],"0.8":[632,683,172,221,81,19],"2.3":[806,683,227,221,9,20],"4.7":[1035,683,230,221,14,20],"4.10":[1267,683,213,221,32,19],"4.11":[1482,683,198,221,47,19],"4.12":[1682,683,216,221,28,19],"4.13":[0,907,218,221,25,19],"4.15":[220,907,197,221,49,19],"4.16":[419,907,199,221,45,19],"4.17":[620,907,218,221,30,19],"5.18":[840,907,205,221,37,18],"5.19":[1047,907,205,221,37,18],"5.20":[1254,907,206,221,38,18],"5.21":[1462,907,200,221,44,18],"0.12":[1664,907,161,220,92,21],"2.4":[0,1130,231,220,10,22],"2.5":[233,1130,231,220,10,21],"4.1":[466,1130,233,220,12,20],"4.5":[701,1130,244,220,4,21],"4.14":[947,1130,197,220,47,19],"4.18":[1146,1130,216,220,28,19],"4.19":[1364,1130,210,220,34,19],"4.20":[1576,1130,209,220,37,19],"4.21":[1787,1130,201,220,45,19],"4.22":[0,1352,200,220,46,19],"4.23":[202,1352,201,220,47,19],"0.7":[405,1352,168,219,86,21],"2.1":[575,1352,233,219,7,21],"2.2":[810,1352,232,219,10,22],"4.0":[1044,1352,232,219,12,21],"4.2":[1278,1352,237,219,10,21],"4.3":[1517,1352,241,219,7,21],"4.4":[1760,1352,244,219,4,21],"4.6":[0,1574,232,219,15,21],"0.0":[234,1574,184,218,71,23],"0.2":[420,1574,184,218,71,22],"0.3":[606,1574,187,218,68,22],"0.4":[795,1574,184,218,71,22],"2.0":[981,1574,234,218,6,22],"0.1":[1217,1574,184,217,71,23],"0.5":[1403,1574,184,217,71,23],"0.6":[1589,1574,179,217,76,23],"1.22":[1770,1574,161,197,39,30],"1.21":[0,1795,171,194,39,33],"1.23":[173,1795,161,194,39,33],"1.9":[336,1795,203,181,26,51],"1.4":[541,1795,175,179,43,52],"1.8":[718,1795,203,179,26,53],"1.10":[923,1795,185,179,26,53],"1.11":[1110,1795,200,179,27,52],"1.20":[1312,1795,180,179,38,48],"1.18":[1494,1795,198,177,33,50],"1.19":[1694,1795,194,177,33,50],"pack":[0,1991,188,177,0,0],"1.5":[190,1991,172,176,43,54],"mug":[364,1991,188,170,0,0],"1.7":[554,1991,196,161,30,71],"1.6":[752,1991,198,160,27,71],"1.3":[952,1991,173,158,44,73],"1.2":[1127,1991,179,126,43,104],"1.0":[1308,1991,177,111,40,119],"1.1":[1487,1991,184,111,41,119],"book":[1673,1991,66,23,0,0]};
-
 'use strict';
-// 騎士與橘貓：45 秒一輪的首頁小劇場（90 秒共用時鐘的一半）。
-// 每一格都是完整原畫，不再裁切拼貼；COMP_ATLAS 內的 ox/oy 已把騎士的板凳角對齊到同一點，
-// 所以換格時人物不會跳位置。座標系是 836×470 的風景格，actors 畫布為兩倍像素。
-const eveningArt=new Image();
-eveningArt.src='assets/companions.webp';
-function eveningWind(p,lag=0){
-  return .58*Math.sin(17*p-lag*3.2)+.34*Math.sin(29*p-lag*5.1)+.16*Math.sin(53*p-lag*7.4)
-}
-
-// 舞台配置（836×470 空間）
-const STAGE={
-  k:.66,            // 原畫 256px 一格 → 169 單位，騎士約佔畫面 24% 高
-  x:492,            // 格子原點 x：騎士身體中心約落在 x≈607
-  ground:371,       // 板凳腳 / 貓腳所在的草地線
-  cat:.42           // 單貓原畫相對雙人畫格的比例
-};
-
-// 劇本：[開始秒數, 騎士/雙人畫格, 單貓畫格(可省略), 每秒格數]
-// 畫格寫法 'strip.cell'，陣列依序播放，最後一格停住。
-const PAGE=[0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,3,4,5,5,0];      // 讀書：多數時間停在 0，偶爾翻頁
-const SCRIPT=[
-  {t:0,    k:PAGE.map(i=>'0.'+i), kf:4, c:['1.0'], zz:true},                  // 騎士讀書，貓睡在腳邊
-  {t:5,    k:PAGE.map(i=>'0.'+i), kf:4, c:['1.0'], zz:true},
-  {t:9,    k:['0.0'], c:['1.1','1.2','1.3','1.4','1.4','1.5'], cf:3.4},         // 貓醒來、打哈欠
-  {t:10.8, k:['0.0','0.1'], kf:1, c:['1.6','1.7','1.8','1.9','1.10','1.11'], cf:3.2}, // 伸懶腰
-  {t:12.7, k:['0.6','0.7','0.8','0.8'], kf:4, c:['1.18','1.19','1.20','1.21'], cf:3.4}, // 貓坐下；騎士闔上書
-  {t:13.9, k:['0.12'], c:['1.21','1.21','1.22','1.21'], cf:2, book:1},       // 書放到一旁，雙手放膝上
-  {t:15.2, k:['2.0','2.1','2.2','2.3','2.4','2.5','2.4','2.3','2.4','2.5'], kf:2.6}, // 摸頭
-  {t:19.0, k:['4.3','4.4','4.5','4.6','4.7','4.8','4.9','4.10','4.11'], kf:2.4},     // 伸手、爬上腿
-  {t:22.8, k:['4.12','4.13','4.14','4.15','4.16','4.17'], kf:2.2},                 // 窩在懷裡
-  {t:25.5, k:['4.18','4.19','4.20','4.21','4.22','4.23'], kf:2},                   // 蜷起來
-  {t:28.5, k:['5.19','5.20','5.21','5.22','5.23','5.22','5.21','5.20','5.19'], kf:2.6}, // 騎士輕拍
-  {t:32,   k:['3.0','3.1','3.2','3.3','3.4','3.5','3.6','3.7','3.8','3.9','3.10','3.11'], kf:3.2}, // 跳下腿、伸展
-  {t:35.75,k:['3.12','3.13','3.14','3.15','3.16','3.17'], kf:3},                     // 走回原位
-  {t:37.75,k:['3.18','3.19','3.20','3.21','3.22','3.23'], kf:2},                     // 坐下、捲成一團
-  {t:41.4, k:['0.12'], c:['1.0'], zz:true, book:1},                                  // 貓又睡著
-  {t:42.2, k:['0.8','0.7','0.6','0.0'], kf:4, c:['1.0'], zz:true, book:2},           // 騎士拿回書
-  {t:43.2, k:['0.0'], c:['1.0'], zz:true}
-];
-
-// 點擊貓咪時，愛心從這裡冒出（雙人畫格中的貓頭位置，畫格座標）
-function catHead(key){
-  const s=+key.split('.')[0],i=+key.split('.')[1];
-  if(s===2)return [70,140];
-  if(s===4)return i<9?[60+i*7,120-i*4]:[118,112];
-  if(s===5)return [112,150];
-  if(s===3)return i<12?[118-i*4,120+i*5]:i<18?[86-(i-12)*4,165]:[62,190];
-  return [64,190]
-}
-
-function drawCompanions(c,t,petAge){
-  if(!eveningArt.naturalWidth||typeof COMP_ATLAS==='undefined')return;
-  t=t%45;
-  const {k,x:X,ground}=STAGE,Y=ground-236*k;
-  let seg=SCRIPT[0];for(const s of SCRIPT)if(s.t<=t)seg=s;
-  const next=SCRIPT[SCRIPT.indexOf(seg)+1],end=next?next.t:45;
-  const pick=(list,fps)=>list[Math.min(list.length-1,Math.floor((t-seg.t)*(fps||1)+1e-6))];
-  const clamp=v=>Math.max(0,Math.min(1,v));
-  const sprite=(key,ox,oy,s)=>{
-    const a=COMP_ATLAS[key];if(!a)return;
-    c.drawImage(eveningArt,a[0],a[1],a[2],a[3],ox+a[4]*s,oy+a[5]*s,a[2]*s,a[3]*s)
-  };
-  const shadow=(x,y,rx,ry,amount)=>{
-    c.save();c.translate(x,y);c.scale(rx,ry);
-    const g=c.createRadialGradient(0,0,0,0,0,1);
-    g.addColorStop(0,'rgba(16,10,35,'+amount+')');g.addColorStop(1,'rgba(16,10,35,0)');
-    c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
-  };
-  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
-
-  // ── 道具：背包、馬克杯（冒熱氣）放在騎士右側，燈籠前方
-  const phi=t*Math.PI/22.5,w=eveningWind(phi);
-  shadow(X+188*k,ground-1,24,4,.7);
-  const pk=COMP_ATLAS.pack,mg=COMP_ATLAS.mug,ps=36/188;
-  c.drawImage(eveningArt,pk[0],pk[1],pk[2],pk[3],X+168*k,ground-pk[3]*ps+3,pk[2]*ps,pk[3]*ps);
-  c.drawImage(eveningArt,mg[0],mg[1],mg[2],mg[3],X+214*k,ground-mg[3]*.09+2,mg[2]*.09,mg[3]*.09);
-  for(let j=0;j<14;j++){
-    const u=(j/14+t/3)%1;
-    c.fillStyle='rgba(255,228,181,'+(.3*Math.sin(Math.PI*u))+')';
-    c.fillRect(X+214*k+8+w*3*u+1.2*Math.sin(phi*22-u*5),ground-16-17*u,1.3,1.3)
-  }
-
-  // ── 角色
-  const key=pick(seg.k,seg.kf);
-  shadow(X+172*k,ground,30,4.5,.72);
-  let head,hit;
-  if(seg.c){
-    // 單貓：縮放後放在雙人畫格中貓的位置（騎士左側腳邊）
-    const cs=k*STAGE.cat,ck=pick(seg.c,seg.cf),cx=X-10*k,cy=Y+(236-224*STAGE.cat)*k;
-    const sleeping=ck==='1.0';
-    shadow(X+66*k,ground,22,3.5,.6);
-    if(sleeping){
-      // 呼吸：只做極小的垂直伸縮，原畫不變形
-      const b=1+.018*Math.sin(t*2.4);
-      c.save();c.translate(0,ground);c.scale(1,b);c.translate(0,-ground);sprite(ck,cx,cy,cs);c.restore()
-    }else sprite(ck,cx,cy,cs);
-    sprite(key,X,Y,k);
-    head=[X+52*k,ground-(sleeping?26:58)];hit=[X+50*k,ground-2];
-    if(seg.zz){
-      for(let n=0;n<3;n++){
-        const u=((t*.45+n/3)%1),zx=X+(34+u*22)*k+Math.sin(u*6+n)*2,zy=ground-30-u*30,s=(2+u*2)|0;
-        c.globalAlpha=Math.sin(Math.PI*u)*.85;c.fillStyle='#fff2cf';
-        c.fillRect(zx,zy,3*s,s);c.fillRect(zx+2*s,zy+s,s,s);c.fillRect(zx+s,zy+2*s,s,s);c.fillRect(zx,zy+3*s,3*s,s)
-      }
-      c.globalAlpha=1
-    }
-  }else{
-    sprite(key,X,Y,k);
-    const h=catHead(key);head=[X+h[0]*k,Y+h[1]*k];hit=[head[0],head[1]+30]
-  }
-
-  // ── 書：放在背包前；book 1=已放下、2=正被拿回（淡出）
-  if(seg.book){
-    const b=COMP_ATLAS.book,fade=seg.book===1?clamp((t-seg.t)/.35):1-clamp((t-seg.t)/.3);
-    const drop=seg.book===1?(1-clamp((t-seg.t)/.25))*-5:0;
-    c.globalAlpha=fade;
-    shadow(X+206*k,ground+2,13,2,.55);
-    c.drawImage(eveningArt,b[0],b[1],b[2],b[3],X+186*k,ground-b[3]*.5+3+drop,b[2]*.5,b[3]*.5);
-    c.globalAlpha=1
-  }
-
-  // ── 點貓：像素愛心往上飄
-  if(petAge>=0&&petAge<1.4){
-    for(let n=0;n<2;n++){
-      const a=petAge-n*.25;if(a<0)continue;
-      c.save();c.translate(head[0]+(n?9:-6)+Math.sin(a*6)*2,head[1]-14-16*a);
-      c.globalAlpha=1-Math.max(0,(a-.8)/.6);
-      c.fillStyle='#5e2331';c.fill(new Path2D('M-6 -1 V-5 H-2 V-3 H2 V-5 H6 V-1 L0 5Z'));
-      c.fillStyle='#ff8064';c.fill(new Path2D('M-5 -1 V-4 H-2 V-2 H2 V-4 H5 V-1 L0 4Z'));c.restore()
-    }
-  }
-  c.restore();
-  return hit
-}
-
-'use strict';
-// All ambient tracks share a 90-second clock. Coordinates use the 836 x 470 art grid.
+// All ambient tracks share a 24-second clock. Coordinates use the 836 x 470 art grid.
 function makeLoader(){
   const el=$('loader'),go=$('ldGo'),label=go.querySelector('span'),help=$('lqHelp');
   const scene=$('vista'),canvas=$('dusk'),ctx=canvas.getContext('2d');
-  const audio=$('lqAudio'),full=$('lqFull');
-  const actors=$('actors').getContext('2d'),target=$('petCat');
-  actors.scale(2,2);
+  const audio=$('lqAudio'),pause=$('lqPause'),full=$('lqFull');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let stopped=motion.matches,time=0,last=0,frame,pet=-2,music=null,skipTimer;
   const session=new AbortController(),options={signal:session.signal};
@@ -770,102 +629,69 @@ function makeLoader(){
   }
   function draw(){
     ctx.clearRect(0,0,836,470);
-    const t=(Math.floor(time*48+1e-6)%4320)/4320,angle=t*tau,wind=eveningWind(angle);
-    const flicker=.52+.21*sin(angle*131)+.13*sin(angle*189)+.09*sin(angle*79);
+    const t=time/24%1,angle=t*tau;
     ctx.globalCompositeOperation='lighter';
-    glow(742,361,44,.13+.38*flicker);
-    glow(737,377,26,.06+.15*flicker);
-    for(let k=0;k<8;k++){
-      const dx=k*.24*wind+.45*sin(angle*89-k*.33);
-      rect(740+dx,365-k,k>5?1:3,1,'#fff3a0',.54);
-    }
-    rect(734,356,1,8,'#ffd786',flicker*.63);
-    rect(750,358,1,6,'#fff0a7',flicker*.4);
-    glow(527,181,93,.12+.05*sin(angle*11));
+    glow(742,361,43,.32+.085*sin(angle*29)+.06*sin(angle*43));
+    glow(527,181,93,.12+.05*sin(angle*3));
     for(const [x,y] of [[571,27],[602,40],[587,81],[715,11],[692,29],[648,38],[755,25],[563,62]]){
-      const a=Math.pow(.5+.5*sin(angle*(17+x%13)+x),4);
+      const a=Math.pow(.5+.5*sin(angle*8+x),4);
       rect(x-3,y,7,1,'#fff5bf',a);rect(x,y-4,1,9,'#fff5bf',a);glow(x,y,9,a*.6)
     }
-    for(const [start,x,y,d] of [[6,702,3,122],[31,625,18,74],[74,792,5,83]]){
-      const u=(t*90-start)/1.22;
-      if(u<0||u>1.3)continue;
-      for(let i=0;i<27;i++){
-        const p=u-i*.007;
-        if(p>0&&p<1)rect(x-p*d,y+p*48,2,1,'#ffebd1',sin(p*Math.PI)*(1-i/27))
-      }
+    // A shooting star accelerates out of the upper sky.
+    const m=(t*2)%1;
+    if(m<.09)for(let i=0;i<27;i++){
+      const p=m/.09-i*.007;
+      if(p>0)rect(702-p*119,3+p*55,2,1,'#ffebd1',sin(p*Math.PI)*(1-i/27))
     }
-    // Reflected bands break apart as ripples travel down the valley.
-    for(let i=0;i<102;i++){
-      const v=(t*8+i*.61803)%1,y=253+v*68;
-      const x=526+sin(i*47)*(9+v*13)+4*sin(angle*22+i+v*20);
-      rect(x,y,2+(i%10),1,'#fff2b1',(.24+.25*sin(angle*38+i*12))*sin(v*Math.PI))
+    for(let i=0;i<65;i++){
+      const y=254+i*1.05,x=525+sin(i*47)*(9+i*.22)+5*sin(angle*6+i);
+      rect(x,y,2+(i%9),1,'#fff2b1',.24+.26*sin(angle*12+i*12))
     }
     for(const [x,y,h,dx] of [[641,218,25,-5],[669,224,16,-5],[701,177,15,-7],[757,181,15,2]]){
-      for(let i=0;i<18;i++){
-        const u=(t*(94+h)+i*.381)%1,p=u*u;
-        rect(x+p*dx+i%3,y+h*p,1,1+Math.round(3*p),'#c4e8ff',.29*sin(u*Math.PI))
-      }
       for(let i=0;i<9;i++){
-        const p=(t*46+i*.537)%1;
-        rect(x+dx+p*(sin(i)*7+wind*2),y+h-p*5,2,1,'#cde4ff',.24*sin(p*Math.PI))
+        const p=(t*30+i*.381)%1;
+        rect(x+p*dx+i%3,y+h*p,1,3,'#cfebff',.32*sin(p*Math.PI))
       }
-      glow(x+dx,y+h,8,.085+.025*wind)
     }
     for(let i=0;i<56;i++){
-      const x=416+393*sin(i*124.4)+11*sin(angle*8+i),y=330+103*sin(i*71.4)+15*sin(angle*11+i*5);
-      const a=Math.pow(.5+.5*sin(angle*(16+i%11)+i*91),2);
+      const x=416+393*sin(i*124.4)+11*sin(angle*2+i),y=330+103*sin(i*71.4)+15*sin(angle*3+i*5);
+      const a=Math.pow(.5+.5*sin(angle*(4+i%4)+i*91),2);
       glow(x,y,7,a*.46);rect(x,y,i%3?1:2,i%3?1:2,'#ffcf58',a)
     }
     ctx.globalCompositeOperation='source-over';
-    // Small branches pivot from the canopy. Each leaf has its own stem.
-    for(const [x,y] of [[290,46],[334,45],[365,63],[426,47],[461,58],[489,36],[527,20],[318,127],[278,175],[296,247],[350,294],[115,49]]){
-      const dx=wind*2+sin(angle*22+x);
-      for(let j=0;j<9;j++){
-        const v=j/9;
-        rect(x+v*(6+dx),y+j,2,2,'#0c1837',1);
-        if(j%2===0){
-          const left=j%4?-1:1;
-          for(let k=0;k<7;k++)rect(x+v*(6+dx)+left*(k+2)+dx*k*.24,y+j+k*.68,3,k>1&&k<5?5:3,k<4?'#112245':'#142c54',1)
-        }
-      }
-    }
-    for(let i=0;i<92;i++){
-      const x=461+(i*57)%369;
-      const y=x<526?378-(x-461)*.22:395+21*sin(i*11);
-      for(let j=0;j<5+i%4;j++)rect(x+(wind*.38+sin(i*8)*.35)*j,y-j,1,1,i%4?'#717834':'#ffc151',.8)
-    }
+    // Flock gliding above the valley, with stepped wing poses.
     for(let i=0;i<6;i++){
-      const p=(t*3+i*.02+.08)%1,x=370+p*300,y=159-69*p+sin(angle*(6+i%3)+i)*4+Math.abs(3-i)*5;
-      const wing=Math.round(sin(angle*(139+i*3)+i)*2*Math.min(1,1+sin(angle*13+i)));
+      const p=(t+i*.016+.12)%1,x=363+p*319,y=158-61*p+sin(angle*2+i)*4+Math.abs(3-i)*5;
+      const wing=Math.round(sin(angle*45+i)*2);
       for(let j=-4;j<=4;j++)rect(x+j,y+wing*Math.abs(j)/4-(Math.abs(j)===2?1:0),1,1,'#282344',Math.min(1,p*9,(1-p)*8)*.9)
     }
     for(let i=0;i<12;i++){
-      const p=(t*(6+i%3)+i*.237)%1,x=40+310*(i*.67%1)+102*p+24*sin(p*16+i)+4*wind,y=35+p*446;
-      for(let j=-2;j<3;j++)rect(x+j,y+j*sin(p*32)+Math.abs(j)*.4,2,2,i%2?'#eb9044':'#f8bd49',sin(p*Math.PI)*.8)
+      const p=(t*2+i*.237)%1,x=40+310*(i*.67%1)+102*p+24*sin(p*16+i),y=35+p*446;
+      const a=sin(p*Math.PI)*.8;
+      for(let j=-2;j<3;j++)rect(x+j,y+j*sin(p*32)+Math.abs(j)*.4,2,2,i%2?'#eb9044':'#f8bd49',a)
     }
-
     ctx.globalAlpha=1;
-    actors.clearRect(0,0,836,470);
-    const pos=drawCompanions(actors,Math.floor(time*48+1e-6)%4320/48,time-pet);
-    if(pos){
-      target.style.left=(100*pos[0]/836)+'%';
-      target.style.top=(100*pos[1]/470)+'%';
+    const d=time-pet;
+    if(d>=0&&d<1.25){
+      const y=296-25*d,x=599+2*sin(d*5);
+      const alpha=Math.min(1,4*(1.25-d));
+      const heart=['0110110','1111111','1111111','0111110','0011100','0001000'];
+      heart.forEach((row,j)=>[...row].forEach((v,i)=>{
+        if(v==='1')rect(x+i*2,y+j*2,2,2,j===1&&i===1?'#fff1cf':'#ff6481',alpha)
+      }));
+      ctx.globalAlpha=1
     }
   }
   function loop(now){
-    if(now>last){
-      const previous=Math.floor(time*48+1e-6);
-      if(last)time+=Math.min(.1,(now-last)/1000);
-      last=now;
-      if(previous!==Math.floor(time*48+1e-6))draw()
-    }
+    if(now>last){if(last)time+=Math.min(.1,(now-last)/1000);last=now;draw()}
     frame=requestAnimationFrame(loop)
   }
   function setMotion(value){
     stopped=value;cancelAnimationFrame(frame);last=0;
+    setButton(pause,stopped,stopped?'播放動畫':'暫停動畫');
     draw();if(!stopped)frame=requestAnimationFrame(loop)
   }
-  eveningArt.addEventListener('load',draw,options);
+  pause.onclick=()=>setMotion(!stopped);
   setMotion(stopped);
   motion.addEventListener('change',()=>setMotion(motion.matches),options);
   let got=0,ready=false;
@@ -916,7 +742,7 @@ const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"gra
 function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,snap(x),snap(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
 /* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
-const SIZES={"assets/atlas.png": 26920, "assets/Cubic11-OFL.txt": 5364, "assets/atlas.json": 17791, "assets/cubic11.woff2": 400228, "assets/dusk.webp": 241860, "assets/terrain.min.json": 1481, "assets/terrain.png": 5868, "assets/companions.webp": 1213426, "assets/amb/birds.mp3": 23949, "assets/amb/fire.mp3": 43930, "assets/amb/river.mp3": 403338, "assets/amb/dungeon.mp3": 600525, "assets/music/boss2.mp3": 815221, "assets/music/victory.mp3": 454993, "assets/music/hub.mp3": 2999708, "assets/music/boss.mp3": 1223148, "assets/music/dungeon.mp3": 1859335, "assets/sfx/chest.mp3": 30765, "assets/sfx/unlock.mp3": 6957, "assets/sfx/whoosh.mp3": 30809, "assets/sfx/door_close.mp3": 8973, "assets/sfx/clash4.mp3": 30765, "assets/sfx/coin.mp3": 30765, "assets/sfx/confirm.mp3": 9104, "assets/sfx/metal1.mp3": 2866, "assets/sfx/heavy2.mp3": 7254, "assets/sfx/book_open.mp3": 2637, "assets/sfx/clash6.mp3": 30765, "assets/sfx/roll2.mp3": 6381, "assets/sfx/jump.mp3": 6314, "assets/sfx/heal.mp3": 22614, "assets/sfx/demon.mp3": 30765, "assets/sfx/metal2.mp3": 2239, "assets/sfx/hit2.mp3": 5687, "assets/sfx/beastdie.mp3": 17912, "assets/sfx/hurt.mp3": 30765, "assets/sfx/bstep2.mp3": 7568, "assets/sfx/latch.mp3": 3789, "assets/sfx/clash5.mp3": 30765, "assets/sfx/bell.mp3": 18539, "assets/sfx/stone1.mp3": 5374, "assets/sfx/block1.mp3": 4120, "assets/sfx/page2.mp3": 17912, "assets/sfx/book_close.mp3": 3501, "assets/sfx/explode.mp3": 12897, "assets/sfx/clash3.mp3": 30765, "assets/sfx/swallow.mp3": 4653, "assets/sfx/coins.mp3": 10989, "assets/sfx/stonedoor.mp3": 18853, "assets/sfx/thit1.mp3": 5687, "assets/sfx/swing1.mp3": 7821, "assets/sfx/hit1.mp3": 6000, "assets/sfx/bstep1.mp3": 8508, "assets/sfx/explode2.mp3": 31041, "assets/sfx/swing2.mp3": 7533, "assets/sfx/creak.mp3": 8685, "assets/sfx/roar1.mp3": 9449, "assets/sfx/Kenney-LICENSE.txt": 7048, "assets/sfx/clash2.mp3": 16031, "assets/sfx/thit2.mp3": 6627, "assets/sfx/grass1.mp3": 6000, "assets/sfx/clash1.mp3": 16345, "assets/sfx/heavy1.mp3": 8508, "assets/sfx/bottle.mp3": 4941, "assets/sfx/roll1.mp3": 8685, "assets/sfx/die.mp3": 8508, "assets/sfx/page1.mp3": 11329, "assets/sfx/levelup.mp3": 31047, "assets/sfx/portal.mp3": 7568, "assets/sfx/growl1.mp3": 12897, "assets/sfx/door_open.mp3": 11853, "assets/sfx/plate.mp3": 6627, "assets/sfx/pickup.mp3": 9104, "assets/sfx/block2.mp3": 2552, "assets/sfx/stone2.mp3": 4433, "assets/sfx/grass2.mp3": 4747, "assets/sfx/unsheathe.mp3": 30765, "assets/sfx/chop.mp3": 3789};
+const SIZES={"assets/atlas.json": 17791, "assets/atlas.png": 26920, "assets/companions.webp": 1213426, "assets/Cubic11-OFL.txt": 5472, "assets/cubic11.woff2": 400228, "assets/dusk.png": 2207947, "assets/dusk.webp": 241860, "assets/terrain.min.json": 1482, "assets/terrain.png": 5868, "assets/amb/birds.mp3": 23949, "assets/amb/dungeon.mp3": 600525, "assets/amb/fire.mp3": 43930, "assets/amb/river.mp3": 403338, "assets/music/boss.mp3": 1223148, "assets/music/boss2.mp3": 815221, "assets/music/dungeon.mp3": 1859335, "assets/music/hub.mp3": 2999708, "assets/music/victory.mp3": 454993, "assets/sfx/beastdie.mp3": 17912, "assets/sfx/bell.mp3": 18539, "assets/sfx/block1.mp3": 4120, "assets/sfx/block2.mp3": 2552, "assets/sfx/book_close.mp3": 3501, "assets/sfx/book_open.mp3": 2637, "assets/sfx/bottle.mp3": 4941, "assets/sfx/bstep1.mp3": 8508, "assets/sfx/bstep2.mp3": 7568, "assets/sfx/chest.mp3": 30765, "assets/sfx/chop.mp3": 3789, "assets/sfx/clash1.mp3": 16345, "assets/sfx/clash2.mp3": 16031, "assets/sfx/clash3.mp3": 30765, "assets/sfx/clash4.mp3": 30765, "assets/sfx/clash5.mp3": 30765, "assets/sfx/clash6.mp3": 30765, "assets/sfx/coin.mp3": 30765, "assets/sfx/coins.mp3": 10989, "assets/sfx/confirm.mp3": 9104, "assets/sfx/creak.mp3": 8685, "assets/sfx/demon.mp3": 30765, "assets/sfx/die.mp3": 8508, "assets/sfx/door_close.mp3": 8973, "assets/sfx/door_open.mp3": 11853, "assets/sfx/explode.mp3": 12897, "assets/sfx/explode2.mp3": 31041, "assets/sfx/grass1.mp3": 6000, "assets/sfx/grass2.mp3": 4747, "assets/sfx/growl1.mp3": 12897, "assets/sfx/heal.mp3": 22614, "assets/sfx/heavy1.mp3": 8508, "assets/sfx/heavy2.mp3": 7254, "assets/sfx/hit1.mp3": 6000, "assets/sfx/hit2.mp3": 5687, "assets/sfx/hurt.mp3": 30765, "assets/sfx/jump.mp3": 6314, "assets/sfx/Kenney-LICENSE.txt": 7169, "assets/sfx/latch.mp3": 3789, "assets/sfx/levelup.mp3": 31047, "assets/sfx/metal1.mp3": 2866, "assets/sfx/metal2.mp3": 2239, "assets/sfx/page1.mp3": 11329, "assets/sfx/page2.mp3": 17912, "assets/sfx/pickup.mp3": 9104, "assets/sfx/plate.mp3": 6627, "assets/sfx/portal.mp3": 7568, "assets/sfx/roar1.mp3": 9449, "assets/sfx/roll1.mp3": 8685, "assets/sfx/roll2.mp3": 6381, "assets/sfx/stone1.mp3": 5374, "assets/sfx/stone2.mp3": 4433, "assets/sfx/stonedoor.mp3": 18853, "assets/sfx/swallow.mp3": 4653, "assets/sfx/swing1.mp3": 7821, "assets/sfx/swing2.mp3": 7533, "assets/sfx/thit1.mp3": 5687, "assets/sfx/thit2.mp3": 6627, "assets/sfx/unlock.mp3": 6957, "assets/sfx/unsheathe.mp3": 30765, "assets/sfx/whoosh.mp3": 30809};
 const GFX={low:false,views:new Set(),bad:0,warm:0,
   refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
     if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
