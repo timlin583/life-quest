@@ -15,6 +15,12 @@ html=f'''<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0a080d">
 <title>Life Quest 像素生活養成器</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/quest-192.png">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/quest-48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/quest-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/quest-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/quest-180.png">
 <link rel="preload" href="assets/cubic11.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/dusk.png" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
