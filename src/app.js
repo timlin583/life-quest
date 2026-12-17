@@ -24,7 +24,8 @@ function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
 /* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
 const SIZES=/*__SIZES__*/;
-const GFX={low:false,views:new Set(),bad:0,warm:0,
+// budget：高畫質畫布最多約 230 萬像素（≈2048×1152）。高解析螢幕不再算到 3000×1900，交給瀏覽器放大
+const GFX={low:false,budget:2.36e6,views:new Set(),bad:0,warm:0,
   refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
     if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
   settle(ms=3000){this.warm=performance.now()+ms;this.bad=0},
@@ -34,7 +35,7 @@ const GFX={low:false,views:new Set(),bad:0,warm:0,
 function pixelView(cv,o){const v={W:0,H:0,S:1};
   const fit=()=>{const vw=innerWidth||960,vh=innerHeight||540,ar=vw/vh;let H=o.h,W=Math.round(H*ar);
     if(W<o.minW){W=o.minW;H=Math.round(W/ar)}if(W>o.maxW){W=o.maxW;H=Math.round(W/ar)}if(H>o.maxH){H=o.maxH;W=Math.round(H*ar)}
-    const S=Math.min(GFX.low?2:8,Math.max(1,Math.ceil(vw*(devicePixelRatio||1)/W)));
+    const S=Math.max(1,Math.min(GFX.low?2:Math.max(2,Math.floor(Math.sqrt(GFX.budget/(W*H)))),Math.ceil(vw*(devicePixelRatio||1)/W)));
     if(cv.width!==W*S||cv.height!==H*S){cv.width=W*S;cv.height=H*S}v.W=W;v.H=H;v.S=S;o.onResize&&o.onResize(W,H)};
   fit();addEventListener('resize',fit);v.fit=fit;GFX.views.add(v);GFX.settle();v.dispose=()=>{removeEventListener('resize',fit);GFX.views.delete(v)};return v}
 const hex2rgb=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]};

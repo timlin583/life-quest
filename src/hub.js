@@ -460,8 +460,12 @@ const HUB=(()=>{
     for(const s of ST)if(s.npc&&nearWater(s.x,s.y)){const n=fr(s.npc+'_idle',t+s.x*0.01,5),f=ATLAS.f[n];if(f)reflect(IMG,f[0],f[1],f[2],f[3],s.x,s.y,(s.face||1)<0,t)}
     if(nearWater(P.x,P.y)){const f=ATLAS.f[heroN];if(f)reflect(IMG,f[0],f[1],f[2],f[3],P.x,P.y,P.face<0,t,0.36)}
     ctx.restore()}
-  function drawGrass(c,t){const w=Math.sin(t*1.6+c.x*0.045+c.ph)*0.25;
-    for(const b of c.bl){const k=c.bend+w;for(let i=0;i<b.h;i++){const f=i/b.h,ox=Math.round(k*f*f*b.h*0.9);ctx.fillStyle=i<2?'#24521f':i===b.h-1?'#9ad870':b.c;ctx.fillRect(b.x+ox,b.y-i,1,1)}}}
+  // 草叢：每叢 13 根草、每根逐像素畫太耗效能，改成依彎曲程度預先畫好小圖，之後只貼一張圖
+  function grassFrame(c,k){const q=Math.max(-24,Math.min(24,Math.round(k*20)));c.fr=c.fr||{};let g=c.fr[q];if(g)return g;
+    g=document.createElement('canvas');g.width=40;g.height=24;const gx=g.getContext('2d'),kk=q/20;
+    for(const b of c.bl)for(let i=0;i<b.h;i++){const f=i/b.h,ox=Math.round(kk*f*f*b.h*0.9);gx.fillStyle=i<2?'#24521f':i===b.h-1?'#9ad870':b.c;gx.fillRect(b.x-c.x+12+ox,b.y-c.y+6-i,1,1)}
+    return c.fr[q]=g}
+  function drawGrass(c,t){const w=Math.sin(t*1.6+c.x*0.045+c.ph)*0.25;ctx.drawImage(grassFrame(c,c.bend+w),c.x-12,c.y-6)}
   function drawFacility(id,lv,t){
     const p=FAC[id];
     if(!lv){ctx.fillStyle='rgba(90,60,30,.35)';ctx.fillRect(p.x-12,p.y-6,24,10);ter(ctx,'sign',p.x-8,p.y-18);return}
