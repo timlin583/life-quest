@@ -349,6 +349,7 @@ body.touch .fight canvas{cursor:default}
 
 #loader [hidden]{display:none!important}
 
+
 #loader{display:block;max-width:none;margin:0;padding:0;--mid:26%;--unit:min(1vw,1.78vh);position:fixed;inset:0;overflow:hidden;background:#080f25;color:#fff1ca;z-index:300;font:18px Cubic11,sans-serif;transition:opacity .45s;isolation:isolate}
 #loader.out{opacity:0;pointer-events:none}
 #vista,#vista img,#dusk,#loader:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -788,9 +789,10 @@ body.touch .fight canvas{cursor:default}
           <label class="slider">音樂 <input type="range" id="volMusic" min="0" max="100"></label>
           <label class="slider">音效 <input type="range" id="volSfx" min="0" max="100"></label></div>
         <div class="row"><h3>戰鬥輔助</h3>
-          <label class="chk"><input type="checkbox" id="optAssist"> 輔助模式（彈反判定放寬到 0.25 秒、敵人出招變慢）</label>
+          <label class="chk"><input type="checkbox" id="optAssist"> 輔助模式（敵人出招變慢、翻滾無敵時間變長）</label>
           <label class="chk"><input type="checkbox" id="optSlow"> 慢動作演出</label>
-          <label class="row-set">畫質 <select id="optGfx"><option value="auto">自動（依流暢度）</option><option value="high">高（光影、陰影、倒影全開）</option><option value="low">低（關閉陰影、倒影、草叢，降低解析度）</option></select> <small class="muted" id="gfxNow"></small></label>
+          <label class="row-set">彈反難度 <select id="optParry"><option value="easy">簡單（判定 0.30 秒）</option><option value="normal">普通（判定 0.20 秒）</option><option value="hard">困難（判定 0.13 秒）</option></select></label>
+          <label class="chk"><input type="checkbox" id="optParryCue"> 彈反提示（可以彈反的瞬間，敵人的武器會閃一道刀光）</label>
           <label class="chk"><input type="checkbox" id="optFlash"> 閃光效果</label>
           <label class="chk"><input type="checkbox" id="optFps"> 顯示 FPS（畫面更新率）</label>
           <label class="chk"><input type="checkbox" id="optVib"> 手機震動回饋</label>
@@ -1292,13 +1294,14 @@ const TERJ={"grass":[0,1],"grass_b":[1,1],"grass_c":[2,1],"grass_lit":[3,1],"gra
 ;
 function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[1])*16,d[0]*16,16,16,snap(x),snap(y),16,16)}
 /* 滿版像素畫布：依視窗比例決定邏輯解析度，再用整數倍放大的後備緩衝保持銳利 */
-/* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
+/* 畫質：統一低畫質（關掉陰影、倒影、草叢、雲影光束，畫布最多 2 倍） */
 const SIZES={"assets/quest-180.png": 40500, "assets/quest-512.png": 265434, "assets/atlas.png": 26920, "assets/Cubic11-OFL.txt": 5364, "assets/atlas.json": 17791, "assets/cubic11.woff2": 400228, "assets/quest-16.png": 275, "assets/quest-32.png": 2992, "assets/dusk.webp": 241860, "assets/quest-192.png": 50496, "assets/terrain.min.json": 1481, "assets/quest-48.png": 5836, "assets/terrain.png": 5868, "assets/companions.webp": 1213426, "assets/dusk.png": 2207947, "assets/amb/birds.mp3": 23949, "assets/amb/fire.mp3": 43930, "assets/amb/river.mp3": 403338, "assets/amb/dungeon.mp3": 600525, "assets/music/boss2.mp3": 815221, "assets/music/victory.mp3": 454993, "assets/music/hub.mp3": 2999708, "assets/music/boss.mp3": 1223148, "assets/music/dungeon.mp3": 1859335, "assets/sfx/chest.mp3": 30765, "assets/sfx/unlock.mp3": 6957, "assets/sfx/whoosh.mp3": 30809, "assets/sfx/door_close.mp3": 8973, "assets/sfx/clash4.mp3": 30765, "assets/sfx/coin.mp3": 30765, "assets/sfx/confirm.mp3": 9104, "assets/sfx/metal1.mp3": 2866, "assets/sfx/heavy2.mp3": 7254, "assets/sfx/book_open.mp3": 2637, "assets/sfx/clash6.mp3": 30765, "assets/sfx/roll2.mp3": 6381, "assets/sfx/jump.mp3": 6314, "assets/sfx/heal.mp3": 22614, "assets/sfx/demon.mp3": 30765, "assets/sfx/metal2.mp3": 2239, "assets/sfx/hit2.mp3": 5687, "assets/sfx/beastdie.mp3": 17912, "assets/sfx/hurt.mp3": 30765, "assets/sfx/bstep2.mp3": 7568, "assets/sfx/latch.mp3": 3789, "assets/sfx/clash5.mp3": 30765, "assets/sfx/bell.mp3": 18539, "assets/sfx/stone1.mp3": 5374, "assets/sfx/block1.mp3": 4120, "assets/sfx/page2.mp3": 17912, "assets/sfx/book_close.mp3": 3501, "assets/sfx/explode.mp3": 12897, "assets/sfx/clash3.mp3": 30765, "assets/sfx/swallow.mp3": 4653, "assets/sfx/coins.mp3": 10989, "assets/sfx/stonedoor.mp3": 18853, "assets/sfx/thit1.mp3": 5687, "assets/sfx/swing1.mp3": 7821, "assets/sfx/hit1.mp3": 6000, "assets/sfx/bstep1.mp3": 8508, "assets/sfx/explode2.mp3": 31041, "assets/sfx/swing2.mp3": 7533, "assets/sfx/creak.mp3": 8685, "assets/sfx/roar1.mp3": 9449, "assets/sfx/Kenney-LICENSE.txt": 7048, "assets/sfx/clash2.mp3": 16031, "assets/sfx/thit2.mp3": 6627, "assets/sfx/grass1.mp3": 6000, "assets/sfx/clash1.mp3": 16345, "assets/sfx/heavy1.mp3": 8508, "assets/sfx/bottle.mp3": 4941, "assets/sfx/roll1.mp3": 8685, "assets/sfx/die.mp3": 8508, "assets/sfx/page1.mp3": 11329, "assets/sfx/levelup.mp3": 31047, "assets/sfx/portal.mp3": 7568, "assets/sfx/growl1.mp3": 12897, "assets/sfx/door_open.mp3": 11853, "assets/sfx/plate.mp3": 6627, "assets/sfx/pickup.mp3": 9104, "assets/sfx/block2.mp3": 2552, "assets/sfx/stone2.mp3": 4433, "assets/sfx/grass2.mp3": 4747, "assets/sfx/unsheathe.mp3": 30765, "assets/sfx/chop.mp3": 3789};
 // budget：高畫質畫布最多約 230 萬像素（≈2048×1152）。高解析螢幕不再算到 3000×1900，交給瀏覽器放大
-// worldS：營地場景畫布的倍率（2 = 每個遊戲像素 2×2），最後再放大到螢幕；高畫質省下大量填色
-const GFX={low:false,budget:2.36e6,worldS:2,views:new Set(),bad:0,warm:0,
-  refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
-    if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
+// worldS：場景畫布的倍率（2 = 每個遊戲像素 2×2），最後再放大到螢幕
+const GFX={low:true,budget:2.36e6,worldS:2,views:new Set(),bad:0,warm:0,
+  // 統一使用低畫質（不再提供高畫質選項）
+  refresh(){const low=true;
+    if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low)},
   settle(ms=3000){this.warm=performance.now()+ms;this.bad=0},
   watch(v,now){if(this.low||!state||(state.settings.gfx||'auto')!=='auto'||now<this.warm||document.visibilityState!=='visible')return;
     if(v<40)this.bad++;else this.bad=Math.max(0,this.bad-1);
@@ -1486,7 +1489,7 @@ function migrate(s){
   if(!s.camp)s.camp={};
   if(!s.ach)s.ach={};
   if(!s.stats)s.stats={quests:(s.logs||[]).filter(l=>l.kind==='done').length,kills:0,bosses:Object.keys(s.dungeon.cleared).length,chests:0,focus:0,focusMin:0};
-  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true,gfx:'auto'},s.settings||{});
+  s.settings=Object.assign({music:45,sfx:80,assist:false,slow:true,flash:true,shake:100,fps:false,vib:true,gfx:'low',parry:'easy',parryCue:true},s.settings||{});
   s.flags=s.flags||{};s.stats.parries=s.stats.parries||0;s.stats.ripostes=s.stats.ripostes||0;s.stats.runs=s.stats.runs||0;
   s.v=3;return s;
 }
@@ -1803,7 +1806,7 @@ function renderStats(){
 }
 function renderSettings(){
   const c=state.char,st=state.settings;if(document.activeElement!==$('renameInput'))$('renameInput').value=c.name;
-  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optGfx').value=st.gfx||'auto';GFX.refresh();$('optVib').checked=st.vib!==false;
+  $('volMusic').value=st.music;$('volSfx').value=st.sfx;$('optShake').value=st.shake;$('optAssist').checked=st.assist;$('optSlow').checked=st.slow;$('optFlash').checked=st.flash;$('optFps').checked=!!st.fps;$('optParry').value=st.parry||'easy';$('optParryCue').checked=st.parryCue!==false;GFX.refresh();$('optVib').checked=st.vib!==false;
   $('heroOpts').innerHTML=HEROES.map(h=>`<button class="hopt ${c.hero===h.id?'on':''}" data-hero="${h.id}" ${c.level<h.lv?'disabled':''}>${sprHTML(h.id+'_idle_anim_f1',2)}<span>${h.name}</span><small>${c.level<h.lv?'Lv.'+h.lv:h.perk}</small></button>`).join('');
 }
 
@@ -1981,7 +1984,7 @@ function bindUI(){
   $('muteBtn').onclick=()=>{AUDIO.set.mute=!AUDIO.set.mute;AUDIO.apply();WORLD_UI.sync();if(!AUDIO.set.mute)AUDIO.play('confirm',.3)};
   const bindSet=(id,key,ev='input',get=el=>+el.value)=>{$(id).addEventListener(ev,()=>{state.settings[key]=get($(id));applySettings();save()})};
   bindSet('volMusic','music');bindSet('volSfx','sfx');bindSet('optShake','shake');
-  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);$('optGfx').addEventListener('change',e=>{state.settings.gfx=e.target.value;if(e.target.value==='auto')delete state.settings.gfxAuto;save();GFX.refresh();GFX.settle()});bindSet('optVib','vib','change',el=>el.checked);
+  bindSet('optAssist','assist','change',el=>el.checked);bindSet('optSlow','slow','change',el=>el.checked);bindSet('optFlash','flash','change',el=>el.checked);bindSet('optFps','fps','change',el=>el.checked);bindSet('optParry','parry','change',el=>el.value);bindSet('optParryCue','parryCue','change',el=>el.checked);bindSet('optVib','vib','change',el=>el.checked);
   document.querySelector('.filters').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));renderQuests();hydrate()};
   $('dailyChk').onchange=()=>{$('dueWrap').style.display=$('dailyChk').checked?'none':''};
@@ -2246,6 +2249,8 @@ function startDungeon(lid){
   if(!TUT&&state.tickets<1)return toast('🎫 挑戰券不足，完成任務或專注修練來獲得！');
   if(!TUT){state.tickets--;state.stats.runs=(state.stats.runs||0)+1;save();render()}
   const SET=state.settings,ASSIST=SET.assist,SHAKE=SET.shake/100;
+  // 彈反判定：在攻擊命中前這麼多秒內按下格擋就算彈反（武器可再加）
+  const PARRY_WIN={easy:0.30,normal:0.20,hard:0.13},parryWin=()=>(PARRY_WIN[SET.parry]||PARRY_WIN.easy)+(W_().parry||0);
   const S=combatStats(state.char),hero=state.char.hero,TAU=Math.PI*2,T=16;let W=400,H=225;
   const weapons=state.char.weapons.slice();
   const hpMul=1+(L.diff-1)*0.35,wMul=ASSIST?1.3:1;
@@ -2530,7 +2535,7 @@ function startDungeon(lid){
       return 'dodge'}
     const toSrc=Math.atan2(sy-P.y,sx-P.x),front=Math.abs(angDiff(toSrc,P.aim))<1.25;
     if(!o.ub&&P.blockT>=0&&front&&(!a||a.k==='block')){
-      const win=(ASSIST?0.25:0.14)+(W_().parry||0);
+      const win=parryWin();
       const cx=(P.x+sx)/2,cy=(P.y-10+sy-10)/2;
       if(P.blockT<=win){parryFx(cx,cy,toSrc);tutEv('parry');return 'parry'}
       // 格擋
@@ -2838,7 +2843,7 @@ function startDungeon(lid){
     if(!blink)spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0);
     if(P.hurtT>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.5;spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0);ctx.restore()}
     if(!behind)drawWeapon();
-    if(a&&a.k==='block'){const pw=P.blockT<=(ASSIST?0.25:0.14)+(W_().parry||0);ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=pw?'rgba(255,230,140,.9)':'rgba(180,200,255,.55)';ctx.lineWidth=pw?2:1;
+    if(a&&a.k==='block'){const pw=P.blockT<=parryWin();ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=pw?'rgba(255,230,140,.9)':'rgba(180,200,255,.55)';ctx.lineWidth=pw?2:1;
       ctx.beginPath();ctx.arc(P.x,P.y-10,13,P.aim-1.1,P.aim+1.1);ctx.stroke();ctx.restore()}
   }
   function draw(){
@@ -2912,6 +2917,7 @@ function startDungeon(lid){
     // 角色
     const list=[...enemies.filter(e=>!e.dead)];if(boss&&!boss.dead)list.push(boss);list.push({isP:true,y:P.y});
     list.sort((a,b)=>a.y-b.y).forEach(e=>e.isP?drawPlayer():drawEnt(e));
+    drawParryCue();
     // 刀光（玩家拖影）
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(let i=1;i<P.trail.length;i++){const p0=P.trail[i-1],p1=P.trail[i];const al=p1.life/0.12;const r=p1.r;
@@ -2991,6 +2997,37 @@ function startDungeon(lid){
       ptext(ctx,'你倒下了',W/2,H/2+7,{size:22,align:'center',sp:4+Math.min(10,run.deadT*3),grad:['#ff6a5a','#8a1010'],ol:'#1a0404'});ctx.globalAlpha=1}
     if(run.fade>0){ctx.fillStyle=`rgba(0,0,0,${run.fade})`;ctx.fillRect(0,0,W,H)}
   }
+  /* ---------- 彈反提示：找出最快打到玩家、而且可以彈反的攻擊，在頭上畫收縮的時機圈 ---------- */
+  let cueSrc=null;
+  function parryThreat(){let best=null;const cand=(tti,src,x,y)=>{if(tti>=0&&(!best||tti<best.tti))best={tti,src,x,y}};
+    for(const e of enemies){if(e.dead||e.state!=='wind'||e.d.kind==='caster'||e.d.kind==='charger')continue;
+      if(Math.hypot(P.x-e.x,P.y-e.y)<e.d.reach+30)cand(e.st,e,e.x,e.y-8)}
+    if(boss&&!boss.dead&&boss.mv&&boss.mv.ph==='wind'){const s=boss.mv.step;if(s.k==='melee'&&!s.ub&&Math.hypot(P.x-boss.x,P.y-boss.y)<s.reach+36)cand(boss.mv.wind-boss.mv.t,boss,boss.x,boss.y-14)}
+    for(const o of orbs){if(o.ub||o.p||o.fake||!(o.dmg>0))continue;const dx=P.x-o.x,dy=P.y-8-o.y,d=Math.hypot(dx,dy),sp=Math.hypot(o.vx,o.vy);
+      if(d<150&&sp>1&&(dx*o.vx+dy*o.vy)/(d*sp)>0.94)cand(Math.max(0,d-o.r-4)/sp,o,o.x,o.y)}
+    return best}
+  function drawParryCue(){
+    if(SET.parryCue===false||run.phase!=='play'){cueSrc=null;return}
+    const th=parryThreat(),win=parryWin();
+    if(!th||th.tti>win){if(!th)cueSrc=null;return}
+    const o=th.src;
+    if(o!==cueSrc){cueSrc=o;o._glintT=run.time;AUDIO.play('metal',0.28,2.1)}   // 刀光亮起時一聲「鏘」
+    // 刀光位置：攻擊者朝玩家那一側的武器上；法術彈就在彈體上
+    const a=Math.atan2(P.y-8-th.y,P.x-th.x),off=o.isBoss?16:o.vx!=null&&o.d==null?0:9;
+    const gx=Math.round(th.x+Math.cos(a)*off),gy=Math.round(th.y+Math.sin(a)*off-2);
+    const age=run.time-(o._glintT||run.time),u=Math.min(1,age/Math.max(0.08,win));
+    const pop=age<0.07?age/0.07:1-0.55*Math.min(1,(age-0.07)/Math.max(0.05,win-0.07));   // 先爆開再慢慢收
+    const L=Math.round((o.isBoss?22:15)*pop),l2=Math.round(L*0.45);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    const g=ctx.createRadialGradient(gx,gy,0,gx,gy,L);g.addColorStop(0,`rgba(255,250,225,${0.75*pop})`);g.addColorStop(0.35,`rgba(255,214,120,${0.3*pop})`);g.addColorStop(1,'rgba(255,190,80,0)');
+    ctx.fillStyle=g;ctx.fillRect(gx-L,gy-L,L*2,L*2);
+    // 十字長芒＋斜向短芒（像素線條）
+    ctx.fillStyle=`rgba(255,255,255,${0.95*pop})`;ctx.fillRect(gx-L,gy,L*2+1,1);ctx.fillRect(gx,gy-Math.round(L*0.7),1,Math.round(L*1.4)+1);
+    ctx.fillStyle=`rgba(255,216,110,${0.85*pop})`;for(let k=1;k<=l2;k++){ctx.fillRect(gx+k,gy+k,1,1);ctx.fillRect(gx-k,gy-k,1,1);ctx.fillRect(gx+k,gy-k,1,1);ctx.fillRect(gx-k,gy+k,1,1)}
+    ctx.fillStyle='#ffffff';ctx.fillRect(gx-1,gy-1,3,3);
+    // 亮起瞬間的細環
+    if(age<0.12){const rr=4+age*120;ctx.strokeStyle=`rgba(255,240,200,${1-age/0.12})`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(gx,gy,rr,0,TAU);ctx.stroke()}
+    ctx.restore()}
   function hexA(h,a){if(h[0]!=='#')return h;const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${Math.max(0,Math.min(1,a)).toFixed(2)})`}
   function bar(x,y,w,h,k,c,lag=null){ctx.fillStyle='#0a080d';ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle='#2a2233';ctx.fillRect(x,y,w,h);
     if(lag!=null){ctx.fillStyle='#e8c24a';ctx.fillRect(x,y,Math.round(w*Math.max(0,Math.min(1,lag))),h)}

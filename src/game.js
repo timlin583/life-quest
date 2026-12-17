@@ -72,6 +72,8 @@ function startDungeon(lid){
   if(!TUT&&state.tickets<1)return toast('🎫 挑戰券不足，完成任務或專注修練來獲得！');
   if(!TUT){state.tickets--;state.stats.runs=(state.stats.runs||0)+1;save();render()}
   const SET=state.settings,ASSIST=SET.assist,SHAKE=SET.shake/100;
+  // 彈反判定：在攻擊命中前這麼多秒內按下格擋就算彈反（武器可再加）
+  const PARRY_WIN={easy:0.30,normal:0.20,hard:0.13},parryWin=()=>(PARRY_WIN[SET.parry]||PARRY_WIN.easy)+(W_().parry||0);
   const S=combatStats(state.char),hero=state.char.hero,TAU=Math.PI*2,T=16;let W=400,H=225;
   const weapons=state.char.weapons.slice();
   const hpMul=1+(L.diff-1)*0.35,wMul=ASSIST?1.3:1;
@@ -356,7 +358,7 @@ function startDungeon(lid){
       return 'dodge'}
     const toSrc=Math.atan2(sy-P.y,sx-P.x),front=Math.abs(angDiff(toSrc,P.aim))<1.25;
     if(!o.ub&&P.blockT>=0&&front&&(!a||a.k==='block')){
-      const win=(ASSIST?0.25:0.14)+(W_().parry||0);
+      const win=parryWin();
       const cx=(P.x+sx)/2,cy=(P.y-10+sy-10)/2;
       if(P.blockT<=win){parryFx(cx,cy,toSrc);tutEv('parry');return 'parry'}
       // 格擋
@@ -664,7 +666,7 @@ function startDungeon(lid){
     if(!blink)spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0);
     if(P.hurtT>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.5;spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0);ctx.restore()}
     if(!behind)drawWeapon();
-    if(a&&a.k==='block'){const pw=P.blockT<=(ASSIST?0.25:0.14)+(W_().parry||0);ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=pw?'rgba(255,230,140,.9)':'rgba(180,200,255,.55)';ctx.lineWidth=pw?2:1;
+    if(a&&a.k==='block'){const pw=P.blockT<=parryWin();ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=pw?'rgba(255,230,140,.9)':'rgba(180,200,255,.55)';ctx.lineWidth=pw?2:1;
       ctx.beginPath();ctx.arc(P.x,P.y-10,13,P.aim-1.1,P.aim+1.1);ctx.stroke();ctx.restore()}
   }
   function draw(){
@@ -738,6 +740,7 @@ function startDungeon(lid){
     // 角色
     const list=[...enemies.filter(e=>!e.dead)];if(boss&&!boss.dead)list.push(boss);list.push({isP:true,y:P.y});
     list.sort((a,b)=>a.y-b.y).forEach(e=>e.isP?drawPlayer():drawEnt(e));
+    drawParryCue();
     // 刀光（玩家拖影）
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(let i=1;i<P.trail.length;i++){const p0=P.trail[i-1],p1=P.trail[i];const al=p1.life/0.12;const r=p1.r;
@@ -817,6 +820,37 @@ function startDungeon(lid){
       ptext(ctx,'你倒下了',W/2,H/2+7,{size:22,align:'center',sp:4+Math.min(10,run.deadT*3),grad:['#ff6a5a','#8a1010'],ol:'#1a0404'});ctx.globalAlpha=1}
     if(run.fade>0){ctx.fillStyle=`rgba(0,0,0,${run.fade})`;ctx.fillRect(0,0,W,H)}
   }
+  /* ---------- 彈反提示：找出最快打到玩家、而且可以彈反的攻擊，在頭上畫收縮的時機圈 ---------- */
+  let cueSrc=null;
+  function parryThreat(){let best=null;const cand=(tti,src,x,y)=>{if(tti>=0&&(!best||tti<best.tti))best={tti,src,x,y}};
+    for(const e of enemies){if(e.dead||e.state!=='wind'||e.d.kind==='caster'||e.d.kind==='charger')continue;
+      if(Math.hypot(P.x-e.x,P.y-e.y)<e.d.reach+30)cand(e.st,e,e.x,e.y-8)}
+    if(boss&&!boss.dead&&boss.mv&&boss.mv.ph==='wind'){const s=boss.mv.step;if(s.k==='melee'&&!s.ub&&Math.hypot(P.x-boss.x,P.y-boss.y)<s.reach+36)cand(boss.mv.wind-boss.mv.t,boss,boss.x,boss.y-14)}
+    for(const o of orbs){if(o.ub||o.p||o.fake||!(o.dmg>0))continue;const dx=P.x-o.x,dy=P.y-8-o.y,d=Math.hypot(dx,dy),sp=Math.hypot(o.vx,o.vy);
+      if(d<150&&sp>1&&(dx*o.vx+dy*o.vy)/(d*sp)>0.94)cand(Math.max(0,d-o.r-4)/sp,o,o.x,o.y)}
+    return best}
+  function drawParryCue(){
+    if(SET.parryCue===false||run.phase!=='play'){cueSrc=null;return}
+    const th=parryThreat(),win=parryWin();
+    if(!th||th.tti>win){if(!th)cueSrc=null;return}
+    const o=th.src;
+    if(o!==cueSrc){cueSrc=o;o._glintT=run.time;AUDIO.play('metal',0.28,2.1)}   // 刀光亮起時一聲「鏘」
+    // 刀光位置：攻擊者朝玩家那一側的武器上；法術彈就在彈體上
+    const a=Math.atan2(P.y-8-th.y,P.x-th.x),off=o.isBoss?16:o.vx!=null&&o.d==null?0:9;
+    const gx=Math.round(th.x+Math.cos(a)*off),gy=Math.round(th.y+Math.sin(a)*off-2);
+    const age=run.time-(o._glintT||run.time),u=Math.min(1,age/Math.max(0.08,win));
+    const pop=age<0.07?age/0.07:1-0.55*Math.min(1,(age-0.07)/Math.max(0.05,win-0.07));   // 先爆開再慢慢收
+    const L=Math.round((o.isBoss?22:15)*pop),l2=Math.round(L*0.45);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    const g=ctx.createRadialGradient(gx,gy,0,gx,gy,L);g.addColorStop(0,`rgba(255,250,225,${0.75*pop})`);g.addColorStop(0.35,`rgba(255,214,120,${0.3*pop})`);g.addColorStop(1,'rgba(255,190,80,0)');
+    ctx.fillStyle=g;ctx.fillRect(gx-L,gy-L,L*2,L*2);
+    // 十字長芒＋斜向短芒（像素線條）
+    ctx.fillStyle=`rgba(255,255,255,${0.95*pop})`;ctx.fillRect(gx-L,gy,L*2+1,1);ctx.fillRect(gx,gy-Math.round(L*0.7),1,Math.round(L*1.4)+1);
+    ctx.fillStyle=`rgba(255,216,110,${0.85*pop})`;for(let k=1;k<=l2;k++){ctx.fillRect(gx+k,gy+k,1,1);ctx.fillRect(gx-k,gy-k,1,1);ctx.fillRect(gx+k,gy-k,1,1);ctx.fillRect(gx-k,gy+k,1,1)}
+    ctx.fillStyle='#ffffff';ctx.fillRect(gx-1,gy-1,3,3);
+    // 亮起瞬間的細環
+    if(age<0.12){const rr=4+age*120;ctx.strokeStyle=`rgba(255,240,200,${1-age/0.12})`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(gx,gy,rr,0,TAU);ctx.stroke()}
+    ctx.restore()}
   function hexA(h,a){if(h[0]!=='#')return h;const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${Math.max(0,Math.min(1,a)).toFixed(2)})`}
   function bar(x,y,w,h,k,c,lag=null){ctx.fillStyle='#0a080d';ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle='#2a2233';ctx.fillRect(x,y,w,h);
     if(lag!=null){ctx.fillStyle='#e8c24a';ctx.fillRect(x,y,Math.round(w*Math.max(0,Math.min(1,lag))),h)}
