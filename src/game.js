@@ -73,7 +73,7 @@ function startDungeon(lid){
   if(!TUT){state.tickets--;state.stats.runs=(state.stats.runs||0)+1;save();render()}
   const SET=state.settings,ASSIST=SET.assist,SHAKE=SET.shake/100;
   // 彈反判定：在攻擊命中前這麼多秒內按下格擋就算彈反（武器可再加）
-  const PARRY_WIN={easy:0.30,normal:0.20,hard:0.13},parryWin=()=>(PARRY_WIN[SET.parry]||PARRY_WIN.easy)+(W_().parry||0);
+  const PARRY_WIN={easy:0.20,normal:0.15,hard:0.11},parryWin=()=>(PARRY_WIN[SET.parry]||PARRY_WIN.easy)+(W_().parry||0);
   const S=combatStats(state.char),hero=state.char.hero,TAU=Math.PI*2,T=16;let W=400,H=225;
   const weapons=state.char.weapons.slice();
   const hpMul=1+(L.diff-1)*0.35,wMul=ASSIST?1.3:1;
