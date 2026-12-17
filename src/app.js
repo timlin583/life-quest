@@ -246,7 +246,7 @@ function runChecks(){
   if(!state)return;
   const t=today(),c=state.char,msgs=[];
   state.quests.forEach(q=>{
-    if(!q.daily&&!q.done&&q.due&&q.due<t&&!q.penalized){q.penalized=true;const p=DIFF[q.diff].pen;c.hp-=p;log('penalty',`「${q.title}」逾期，HP -${p}`);msgs.push(`「${q.title}」逾期 HP -${p}`)}
+    if(!q.daily&&!q.done&&q.due&&q.due<t&&!q.penalized){q.penalized=true;const p=DIFF[q.diff].pen;c.hp-=p;log('penalty',`「${q.title}」逾期，HP -${p}`,{type:q.type});msgs.push(`「${q.title}」逾期 HP -${p}`)}
   });
   if(state.lastCheck&&state.lastCheck<t){
     const prev=state.lastCheck;
@@ -265,15 +265,110 @@ function completeQuest(id,el){
   const snap=JSON.stringify(state);
   const d=DIFF[q.diff],ty=TYPES[q.type],c=state.char;
   q.doneDate=t;if(!q.daily)q.done=true;
-  const exp=Math.round(d.exp*questExpMul(q.type));
-  const up=gainExp(exp);c.gold+=d.gold;c.attrs[ty.attr]+=d.attr;state.tickets++;state.stats.quests++;
-  log('done',`完成「${q.title}」 +${exp} EXP +${d.gold} G`,{type:q.type,exp});
+  const pk=isPick(q),exp=pickBonus(q,Math.round(d.exp*questExpMul(q.type))),gold=d.gold+(pk?5:0);
+  const up=gainExp(exp);c.gold+=gold;c.attrs[ty.attr]+=d.attr;state.tickets++;state.stats.quests++;
+  log('done',`完成「${q.title}」 +${exp} EXP +${gold} G`,{type:q.type,exp});checkAllPicks();
   commit();AUDIO.play('coin',0.7);
-  floatText(el,`+${exp} EXP  +${d.gold}G`);
-  toast(`✅ 完成「${esc(q.title)}」！${ATTRS[ty.attr].n} +${d.attr}　挑戰券 +1`,{label:'復原',fn:()=>{state=JSON.parse(snap);save();render();toast('已復原')}});
+  floatText(el,`+${exp} EXP  +${gold}G`);
+  toast(`✅ 完成「${esc(q.title)}」！${pk?'今日主線 EXP ×1.5！':''}${ATTRS[ty.attr].n} +${d.attr}　挑戰券 +1`,{label:'復原',fn:()=>{state=JSON.parse(snap);save();render();toast('已復原')}});
   if(up)celebrate();
   else if(Math.random()<0.15+0.05*(state.camp.shrine||0))setTimeout(openChest,650);
 }
+
+/* ================= 一天的節奏：晨間選「今日主線」、晚間回顧 =================
+ * 早上（18 點前）第一次打開：從進行中的任務挑最多 3 件當今日主線，完成時 EXP ×1.5、+5 G，三件全完成再給挑戰券與金幣。
+ * 晚上 20 點後：提示寫回顧（心情＋一句話），寫進冒險日誌；每天第一次寫 +10 EXP、毅力 +1。 */
+const MOODS=[['great','很棒','#6cc552'],['good','不錯','#9ad870'],['ok','普通','#f2c14e'],['tired','有點累','#e8922a'],['bad','很糟','#e2484a']];
+
+/* ================= 每週戰報 =================
+ * 每週第一次打開（週一起算）時，跳出上週的戰報卡：完成數、專注分鐘、地牢出擊、拖延次數（含與前一週比較）、
+ * 每天完成數、類型分布、心情、屬性成長與軍師評語；可以下載成圖片。有活動的那週另送挑戰券 ×1。 */
+const weekStart=s=>{const d=new Date(s+'T00:00:00'),k=(d.getDay()+6)%7;return addDays(s,-k)};
+function weekData(start){const end=addDays(start,6),days=[...Array(7)].map((_,i)=>addDays(start,i)),L=state.logs.filter(l=>l.date>=start&&l.date<=end);
+  const focusMin=L.filter(l=>l.kind==='focus').reduce((a,l)=>a+(l.min||(+((l.text.match(/專注修練 (\d+) 分鐘/)||[])[1])||0)),0);
+  const done=L.filter(l=>l.kind==='done'),late=L.filter(l=>l.kind==='penalty'||l.kind==='resched');
+  const byType=Object.fromEntries(Object.keys(TYPES).map(k=>[k,done.filter(l=>l.type===k).length]));
+  const moods=days.map(d=>{const r=L.find(l=>l.kind==='review'&&l.date===d);return r?r.mood:null});
+  return{start,end,days,done:done.length,perDay:days.map(d=>done.filter(l=>l.date===d).length),focusMin,runs:L.filter(l=>l.kind==='dungeon').length,late:late.length,
+    lateType:Object.keys(TYPES).map(k=>[k,late.filter(l=>l.type===k).length]).sort((a,b)=>b[1]-a[1])[0],byType,moods,levels:L.filter(l=>l.kind==='levelup').length,reviews:L.filter(l=>l.kind==='review').length,any:L.length>0,
+    exp:done.reduce((a,l)=>a+(l.exp||0),0)}}
+function weekAdvice(w,p){const out=[];
+  if(p&&w.done>p.done)out.push(`比前一週多完成 ${w.done-p.done} 件，穩穩變強中。`);else if(p&&w.done<p.done)out.push(`完成數比前一週少了 ${p.done-w.done} 件，下週先從小任務找回節奏。`);
+  else if(w.done)out.push(`這週完成了 ${w.done} 件任務，做得好。`);else out.push('這週告示板很安靜，下週先接一個最小的任務吧。');
+  if(w.late>=3)out.push(`拖延了 ${w.late} 次${w.lateType&&w.lateType[1]?`，大多是「${TYPES[w.lateType[0]].label}」`:''}——試試把大任務「拆解」成小步驟。`);
+  else if(!w.focusMin)out.push('這週沒有專注修練，下週挑一天修練 25 分鐘吧。');
+  else if(w.focusMin>=120)out.push(`專注了 ${w.focusMin} 分鐘，心流大師的路上。`);
+  const tired=w.moods.filter(m=>m==='tired'||m==='bad').length;if(tired>=3)out.push('有好幾天覺得累，記得也把「休息」當成任務。');
+  return out.slice(0,2)}
+function drawWeekCard(cv,w,p,partial){const S=3,Wd=300,Hd=426;cv.width=Wd*S;cv.height=Hd*S;const c=cv.getContext('2d');c.setTransform(S,0,0,S,0,0);c.imageSmoothingEnabled=false;
+  c.fillStyle='#17131f';c.fillRect(0,0,Wd,Hd);for(let i=0;i<60;i++){c.fillStyle=`rgba(255,240,200,${0.04+Math.random()*0.06})`;c.fillRect(Math.floor(Math.random()*Wd),Math.floor(Math.random()*120),1,1)}
+  WORLD_UI.frame(c,4,4,Wd-8,Hd-8,'#c8a040');
+  ptext(c,partial?'本週戰報（至今）':'上週戰報',16,30,{size:22,grad:['#fff3b0','#f2c14e']});
+  ptext(c,`${w.start.slice(5).replace('-','/')} – ${w.end.slice(5).replace('-','/')}`,Wd-16,28,{align:'right',c:'#a79bb5',ol:null});
+  const ch=state.char,hn=fr(ch.hero+'_idle',0,5),[hw,hh]=sz(hn);c.fillStyle='#231d2e';c.fillRect(16,42,40,40);spr(c,hn,36-hw,82-hh*2,false,2);
+  ptext(c,ch.name,64,56,{c:'#f1e7d6'});ptext(c,`Lv.${ch.level}${w.levels?`（本週 +${w.levels}）`:''}`,64,72,{grad:['#ffe9a0','#f2c14e'],ol:null});
+  ptext(c,`獲得 ${w.exp} EXP・回顧 ${w.reviews} 篇`,64,86,{c:'#a79bb5',ol:null,shadow:false});
+  const box=(x,y,label,v,pv,good)=>{c.fillStyle='#231d2e';c.fillRect(x,y,62,56);c.fillStyle='#3a3046';c.fillRect(x,y,62,1);
+    ptext(c,String(v),x+31,y+23,{size:22,align:'center',c:'#ffd56b'});ptext(c,label,x+31,y+50,{align:'center',c:'#a79bb5',ol:null,shadow:false});
+    if(pv!=null){const up=v>pv,ok=v===pv?null:good?up:!up;ptext(c,v===pv?'持平':(up?'▲ ':'▼ ')+Math.abs(v-pv),x+31,y+37,{align:'center',c:ok==null?'#6d6278':ok?'#6cc552':'#e2484a',ol:null,shadow:false})}};
+  box(16,98,'完成任務',w.done,p&&p.done,true);box(84,98,'專注分鐘',w.focusMin,p&&p.focusMin,true);box(152,98,'地牢出擊',w.runs,p&&p.runs,true);box(220,98,'拖延次數',w.late,p&&p.late,false);
+  ptext(c,'每天完成',16,172,{c:'#ffcf94',ol:null});const mx=Math.max(3,...w.perDay),dn=['一','二','三','四','五','六','日'];
+  w.perDay.forEach((n,i)=>{const x=20+i*38,h=Math.round(n/mx*44);c.fillStyle='#231d2e';c.fillRect(x,180,26,44);c.fillStyle=n?'#4fa4e0':'#2a2333';c.fillRect(x,224-h,26,h);c.fillStyle='rgba(255,255,255,.25)';if(h)c.fillRect(x,224-h,26,1);
+    ptext(c,dn[i],x+13,238,{align:'center',c:'#a79bb5',ol:null,shadow:false});if(n)ptext(c,String(n),x+13,222-h,{align:'center',c:'#f1e7d6',ol:null})});
+  ptext(c,'任務類型',16,262,{c:'#ffcf94',ol:null});const tm=Math.max(1,...Object.values(w.byType));
+  Object.keys(TYPES).forEach((k,i)=>{const y=268+i*14;ptext(c,TYPES[k].label,16,y+8,{c:'#d8cfe0',ol:null,shadow:false});c.fillStyle='#231d2e';c.fillRect(48,y+1,90,7);c.fillStyle=TYPES[k].color;c.fillRect(48,y+1,Math.round(90*w.byType[k]/tm),7);ptext(c,String(w.byType[k]),144,y+8,{c:'#d8cfe0',ol:null,shadow:false})});
+  ptext(c,'心情',168,262,{c:'#ffcf94',ol:null});const mc=Object.fromEntries(MOODS.map(m=>[m[0],m[2]]));
+  w.moods.forEach((m,i)=>{c.fillStyle=m?mc[m]:'#2a2333';c.fillRect(168+i*17,270,13,13);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(168+i*17,281,13,2)});
+  const sn=state.snaps||{},a0=sn[w.start],a1=partial?state.char.attrs:sn[addDays(w.start,7)];
+  ptext(c,'屬性成長',168,300,{c:'#ffcf94',ol:null});
+  if(a0&&a1){Object.keys(ATTRS).forEach((k,i)=>{const d=(a1[k]||0)-(a0[k]||0);ptext(c,`${ATTRS[k].n} +${d}`,168+(i%2)*60,314+Math.floor(i/2)*13,{c:d?'#9ad870':'#6d6278',ol:null,shadow:false})})}
+  else ptext(c,'下週開始比較',168,314,{c:'#6d6278',ol:null,shadow:false});
+  c.fillStyle='#231d2e';c.fillRect(16,336,Wd-32,66);ptext(c,'軍師評語',24,350,{c:'#ffcf94',ol:null});
+  let y=365;c.font='11px Cubic11';for(const line of weekAdvice(w,p)){let cur='';for(const ch_ of Array.from(line)){if(c.measureText(cur+ch_).width>Wd-52){ptext(c,cur,24,y,{c:'#f1e7d6',ol:null,shadow:false});y+=13;cur=ch_}else cur+=ch_}if(cur){ptext(c,cur,24,y,{c:'#f1e7d6',ol:null,shadow:false});y+=13}}
+  ptext(c,'LIFE QUEST・像素生活養成器',Wd/2,Hd-11,{align:'center',c:'#6d6278',ol:null,shadow:false})}
+function weeklyModal(start,partial,reward){const w=weekData(start),p=weekData(addDays(start,-7));
+  const el=modal(`<div class="weekwrap"><canvas class="weekcard pix"></canvas></div>${reward?'<p class="muted" style="text-align:center">新的一週開始了！收下戰報獎勵：挑戰券 ×1</p>':''}`,
+    [{t:'下載圖片',cls:'ghost',fn:()=>{const a=document.createElement('a');a.download=`lifequest-週報-${start}.png`;a.href=el.querySelector('canvas').toDataURL('image/png');a.click();return false}},
+     {t:reward?'收下，下週繼續！':'關閉',fn:()=>{if(reward){state.tickets++;log('week',`收到 ${start.slice(5)} 週的戰報：挑戰券 +1`);commit();AUDIO.play('coins',0.6)}setTimeout(dayRitual,500)}}]);
+  el.firstElementChild.classList.add('weekmodal');drawWeekCard(el.querySelector('canvas'),w,p,partial);AUDIO.play('page',0.6)}
+function weeklyCheck(){const ws=weekStart(today());state.snaps=state.snaps||{};if(!state.snaps[ws])state.snaps[ws]={...state.char.attrs};
+  if(!state.weekSeen){state.weekSeen=ws;save();return false}
+  if(state.weekSeen===ws)return false;state.weekSeen=ws;save();const last=addDays(ws,-7);
+  if(!weekData(last).any)return false;weeklyModal(last,false,true);return true}
+function dayState(){const t=today();if(!state.day||state.day.date!==t)state.day={date:t,picks:[],asked:false,reviewed:false,nagged:false,allDone:false};return state.day}
+const isDoneToday=q=>q.daily?q.doneDate===today():q.done&&q.doneDate===today();
+const isPick=q=>{const d=state.day;return!!(d&&d.date===today()&&d.picks.includes(q.id))};
+function dayRitual(){if(!state||document.querySelector('.modal-bg')||!$('sheetBg').classList.contains('hidden'))return;const d=dayState(),h=new Date().getHours();
+  if(weeklyCheck())return;
+  const open=state.quests.filter(q=>q.daily?q.doneDate!==today():!q.done);
+  if(!d.asked&&h<18&&open.length&&state.flags.board){d.asked=true;save();return morningModal()}
+  if(h>=20&&!d.reviewed&&!d.nagged){d.nagged=true;save();toast('☾ 夜深了，到篝火旁寫下今天的回顧吧',{label:'寫回顧',fn:eveningModal})}}
+function morningModal(){const d=dayState(),t=today();
+  const open=state.quests.filter(q=>q.daily?q.doneDate!==t:!q.done).sort((a,b)=>(a.daily-b.daily)||((a.due||'9999')<(b.due||'9999')?-1:1));
+  if(!open.length)return toast('目前沒有進行中的任務，先去告示板接一個吧');
+  const sel=new Set(d.picks.filter(id=>open.some(q=>q.id===id)));
+  const el=modal(`<h2>☀ 清晨的告示板</h2><p>今天最重要的是哪幾件？挑 <b>最多 3 件</b>當今日主線。<br><span class="muted">今日主線完成時 EXP ×1.5、+5 G；三件全部完成再送挑戰券 ×1、+20 G。</span></p>
+    <div class="pickq">${open.map(q=>`<button type="button" data-id="${q.id}" class="${sel.has(q.id)?'on':''}" style="--qc:${TYPES[q.type].color}"><b>${esc(q.title)}</b><small>${q.daily?'每日':TYPES[q.type].label}・${DIFF[q.diff].label}${q.due?'・'+(q.due<t?'已逾期':'截止 '+q.due.slice(5)):''}</small></button>`).join('')}</div>
+    <p class="muted pickn">已選 <b>${sel.size}</b> / 3</p>`,
+    [{t:'今天隨意',cls:'ghost',fn:()=>{d.asked=true;save()}},{t:'就這三件！',fn:()=>{d.picks=[...sel];d.asked=true;d.allDone=false;if(d.picks.length)log('plan',`今日主線：${d.picks.map(id=>'「'+state.quests.find(q=>q.id===id).title+'」').join('、')}`);commit();if(d.picks.length){AUDIO.play('confirm',0.6);toast(`☀ 今日主線 ${d.picks.length} 件，出發！`)}}}]);
+  el.querySelectorAll('.pickq button').forEach(b=>b.onclick=()=>{const id=b.dataset.id;if(sel.has(id))sel.delete(id);else{if(sel.size>=3){AUDIO.play('block',0.4,1.4);return}sel.add(id)}
+    b.classList.toggle('on',sel.has(id));el.querySelector('.pickn b').textContent=sel.size;AUDIO.play('page',0.3,1.4)})}
+function eveningModal(){const d=dayState(),t=today(),done=state.logs.filter(l=>l.date===t&&l.kind==='done'),fm=state.logs.filter(l=>l.date===t&&l.kind==='focus').reduce((a,l)=>a+(l.min||0),0),exp=done.reduce((a,l)=>a+(l.exp||0),0);
+  const picks=d.picks.map(id=>state.quests.find(q=>q.id===id)).filter(Boolean),pd=picks.filter(isDoneToday).length;let mood=null;
+  const el=modal(`<h2>☾ 篝火旁的夜談</h2>
+    <div class="dayrec"><div><b>${done.length}</b><span>完成任務</span></div><div><b>${fm}</b><span>專注分鐘</span></div><div><b>${exp}</b><span>獲得 EXP</span></div><div><b>${picks.length?pd+'/'+picks.length:'—'}</b><span>今日主線</span></div></div>
+    <p>今天過得怎麼樣？</p><div class="moods">${MOODS.map(([k,n,c])=>`<button type="button" data-m="${k}" style="--mc:${c}"><i></i>${n}</button>`).join('')}</div>
+    <input id="revText" maxlength="60" placeholder="寫一句話：今天最想記住的一件事……" autocomplete="off">
+    <p class="muted">${d.reviewed?'今天已經寫過了，這次會再記一筆。':'第一次寫回顧：+10 EXP、毅力 +1'}</p>`,
+    [{t:'下次再說',cls:'ghost'},{t:'寫進日誌',fn:()=>{if(!mood){toast('先選一個今天的心情');return false}
+      const txt=($('revText').value||'').trim(),first=!d.reviewed;d.reviewed=true;log('review',txt||'（沒有寫字）',{mood});
+      if(first){gainExp(10);state.char.attrs.wil+=1}commit();AUDIO.play('page',0.6);toast(first?'☾ 回顧已寫進冒險日誌　+10 EXP・毅力 +1':'☾ 回顧已寫進冒險日誌')}}]);
+  el.querySelectorAll('.moods button').forEach(b=>b.onclick=()=>{mood=b.dataset.m;el.querySelectorAll('.moods button').forEach(x=>x.classList.toggle('on',x===b));AUDIO.play('page',0.3,1.3)});
+  setTimeout(()=>{const i=$('revText');if(i&&!TOUCH)i.focus()},300)}
+function pickBonus(q,exp){if(!isPick(q))return exp;return Math.round(exp*1.5)}
+function checkAllPicks(){const d=state.day;if(!d||d.date!==today()||!d.picks.length||d.allDone)return;
+  const ps=d.picks.map(id=>state.quests.find(q=>q.id===id)).filter(Boolean);if(ps.length&&ps.every(isDoneToday)){d.allDone=true;state.tickets++;state.char.gold+=20;log('plan','今日主線全數達成！挑戰券 +1、+20 G');
+    setTimeout(()=>{toast('☀ 今日主線全數達成！挑戰券 +1・+20 G');AUDIO.play('levelup',0.6)},900)}}
 function deleteQuest(id){
   const q=state.quests.find(x=>x.id===id);
   modal(`<h2>放棄任務？</h2><p>確定要刪除「${esc(q.title)}」嗎？</p>`,[{t:'取消',cls:'ghost'},{t:'刪除',cls:'red',fn:()=>{state.quests=state.quests.filter(x=>x.id!==id);commit()}}]);
@@ -351,25 +446,39 @@ function renderHero(){
 function dueTag(q){
   if(!q.due)return'';const n=dayDiff(today(),q.due);
   if(q.done)return`<span class="tag">截止 ${q.due.slice(5)}</span>`;
-  if(n<0)return`<span class="tag late">已逾期 ${-n} 天</span>`;
+  if(n<0)return`<span class="tag late">已逾期 ${-n} 天・拖延怪出沒</span>`;
   if(n===0)return`<span class="tag soon">今天截止</span>`;
   if(n<=2)return`<span class="tag soon">剩 ${n} 天</span>`;
   return`<span class="tag">剩 ${n} 天（${q.due.slice(5)}）</span>`;
 }
+/* 子步驟：主線任務可以拆成小步驟，第一次勾選每步 +3 EXP（取消再勾不重複給） */
+const openSteps=new Set();
+function stepsHTML(q,done){const st=q.steps||[],n=st.filter(s=>s.d).length,open=openSteps.has(q.id);if(q.daily||(!open&&!st.length))return'';
+  let h=st.length?`<div class="sbar"><i style="width:${st.length?n/st.length*100:0}%"></i></div>`:'';
+  if(open)h+=`<div class="slist">${st.map((s,i)=>`<div class="srow"><button type="button" class="st ${s.d?'on':''}" data-step="${q.id}:${i}" ${done?'disabled':''}><span class="box"></span><span>${esc(s.t)}</span></button>${done?'':`<button type="button" class="sx" data-sdel="${q.id}:${i}" title="刪除步驟">✕</button>`}</div>`).join('')}
+    ${done?'':`<form class="sadd" data-sadd="${q.id}"><input maxlength="30" placeholder="${st.length?'再加一個步驟…':'把任務拆成小步驟，例如：先列大綱'}" autocomplete="off"><button class="btn sm" type="submit">＋ 步驟</button></form>`}</div>`;
+  return`<div class="steps">${h}</div>`}
+function stepToggle(id,i){const q=state.quests.find(x=>x.id===id);if(!q||!q.steps||!q.steps[i])return;const s=q.steps[i];s.d=!s.d;
+  if(s.d){AUDIO.play('page',0.4,1.3);if(!s.paid){s.paid=true;const up=gainExp(3);toast(`✓ 完成步驟「${esc(s.t)}」 +3 EXP`);if(up)celebrate()}
+    if(q.steps.every(x=>x.d)&&!q.done)setTimeout(()=>toast(`所有步驟都完成了！要把「${esc(q.title)}」也完成嗎？`,{label:'完成任務',fn:()=>completeQuest(q.id,null)}),400)}
+  commit()}
+function stepAdd(id,t){const q=state.quests.find(x=>x.id===id);t=(t||'').trim();if(!q||!t)return;(q.steps=q.steps||[]).push({t,d:false});commit();
+  const f=document.querySelector(`form[data-sadd="${id}"] input`);if(f)f.focus()}
+function stepDel(id,i){const q=state.quests.find(x=>x.id===id);if(!q||!q.steps)return;q.steps.splice(i,1);commit()}
 function questHTML(q){
   const t=today(),ty=TYPES[q.type],d=DIFF[q.diff],done=q.daily?q.doneDate===t:q.done;
   return`<div class="quest ${done?'done':''}" style="--qc:${ty.color}">
     <div class="ic">${sprHTML(ty.flask,2)}</div>
     <div class="body"><div class="t">${esc(q.title)}</div>
-      <div class="tags">${q.daily?'<span class="tag daily">每日</span>':''}<span class="tag">${ty.label}</span><span class="tag">${d.label}</span>${dueTag(q)}<span class="tag rw">+${Math.round(d.exp*questExpMul(q.type))} EXP · +${d.gold} G · 挑戰券 ×1</span></div></div>
+      <div class="tags">${q.steps&&q.steps.length?`<span class="tag stp">步驟 ${q.steps.filter(s=>s.d).length}/${q.steps.length}</span>`:''}${isPick(q)?'<span class="tag star">★ 今日主線</span>':''}${q.daily?'<span class="tag daily">每日</span>':''}<span class="tag">${ty.label}</span><span class="tag">${d.label}</span>${dueTag(q)}<span class="tag rw">+${Math.round(d.exp*questExpMul(q.type))} EXP · +${d.gold} G · 挑戰券 ×1</span></div>${stepsHTML(q,done)}</div>
     <div class="qbtns">${done?(q.daily?'<span class="tag ok">今日完成</span>':''):`<button class="btn sm green" data-done="${q.id}">完成</button>`}
-      <button class="btn sm ghost" data-del="${q.id}" title="刪除">✕</button></div></div>`;
+      ${q.daily?'':`<button class="btn sm ghost${openSteps.has(q.id)?' on':''}" data-steps="${q.id}" title="拆解成小步驟">拆解</button>`}<button class="btn sm ghost" data-del="${q.id}" title="刪除">✕</button></div></div>`;
 }
 function renderQuests(){
   const t=today();let html='';
   if(filter==='active'){
-    const dailies=state.quests.filter(q=>q.daily).sort((a,b)=>(a.doneDate===t)-(b.doneDate===t));
-    const mains=state.quests.filter(q=>!q.daily&&!q.done).sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:1);
+    const dailies=state.quests.filter(q=>q.daily).sort((a,b)=>((a.doneDate===t)-(b.doneDate===t))||(isPick(b)-isPick(a)));
+    const mains=state.quests.filter(q=>!q.daily&&!q.done).sort((a,b)=>(isPick(b)-isPick(a))||((a.due||'9999')<(b.due||'9999')?-1:1));
     const left=dailies.filter(q=>q.doneDate!==t).length;
     html+=`<div class="sec">每日任務 ${dailies.length-left}/${dailies.length}</div>`+(dailies.length?dailies.map(questHTML).join(''):'<div class="empty">還沒有每日任務</div>');
     html+=`<div class="sec">主線任務</div>`+(mains.length?mains.map(questHTML).join(''):'<div class="empty">目前沒有主線任務，接一個吧！</div>');
@@ -529,7 +638,15 @@ function renderStats(){
   $('weekChart').innerHTML=svg+`<line x1="10" y1="115" x2="${W-10}" y2="115" stroke="#0a080d" stroke-width="3"/></svg>`;
   const tc=Object.keys(TYPES).map(k=>[k,dl.filter(l=>l.type===k).length]),tm=Math.max(1,...tc.map(x=>x[1]));
   $('typeChart').innerHTML=tc.map(([k,n])=>`<div class="hbar"><span>${TYPES[k].label}</span><div class="track"><i style="width:${n/tm*100}%;background:${TYPES[k].color}"></i></div><span>${n}</span></div>`).join('');
-  const icon={done:'◆',levelup:'★',focus:'✦',start:'▶',boss:'★'};
+  {const d=state.day&&state.day.date===t?state.day:null,ps=d?d.picks.map(id=>state.quests.find(q=>q.id===id)).filter(Boolean):[];
+    $('ritualBox').innerHTML=`<button class="btn sm ghost" data-r="w">本週戰報</button><button class="btn sm" data-r="m">☀ 今日主線 ${ps.length?ps.filter(isDoneToday).length+'/'+ps.length:'（未選）'}</button><button class="btn sm ghost" data-r="e">☾ ${d&&d.reviewed?'再寫一筆回顧':'寫今晚的回顧'}</button>`;
+    $('ritualBox').querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.r==='m'?morningModal():b.dataset.r==='w'?weeklyModal(weekStart(t),true,false):eveningModal())}
+  {const rv=state.logs.filter(l=>l.kind==='review'),days=[...Array(14)].map((_,i)=>addDays(t,i-13));
+    const md=Object.fromEntries(MOODS.map(m=>[m[0],m]));
+    $('moodBox').innerHTML=`<div class="moodrow">${days.map(dd=>{const r=rv.find(l=>l.date===dd),m=r&&md[r.mood];return`<i title="${dd}${m?' '+m[1]:''}" style="${m?'background:'+m[2]:''}"></i>`}).join('')}</div>
+      <div class="moodlegend">${MOODS.map(m=>`<span><i style="background:${m[2]}"></i>${m[1]}</span>`).join('')}</div>`+
+      (rv.length?`<div class="log">${rv.slice(0,6).map(l=>{const m=md[l.mood];return`<div><time>${l.date.slice(5)}</time><span><b style="color:${m?m[2]:'inherit'}">${m?m[1]:''}</b>　${esc(l.text)}</span></div>`}).join('')}</div>`:'<div class="empty">晚上到篝火旁寫第一篇回顧吧</div>')}
+  const icon={done:'◆',levelup:'★',focus:'✦',start:'▶',boss:'★',plan:'☀',review:'☾',resched:'↻',pm:'✦',week:'▣'};
   $('logList').innerHTML=state.logs.slice(0,50).map(l=>{const d=new Date(l.ts);return`<div><time>${l.date.slice(5)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span>${icon[l.kind]||'•'} ${esc(l.text)}</span></div>`}).join('');
 }
 function renderSettings(){
@@ -615,7 +732,7 @@ function endFocus(ok,reason){
   if(ok){
     const c=state.char,exp=Math.round(f.min*1.2),g=Math.round(f.min*0.6),at=TYPES[f.type].attr,ap=Math.ceil(f.min/15);
     const up=gainExp(exp);c.gold+=g;c.attrs[at]+=ap;state.tickets++;state.stats.focus++;state.stats.focusMin+=f.min;
-    log('focus',`專注修練 ${f.min} 分鐘（${TYPES[f.type].label}）+${exp} EXP`);commit();
+    log('focus',`專注修練 ${f.min} 分鐘（${TYPES[f.type].label}）+${exp} EXP`,{min:f.min,type:f.type});commit();
     modal(`<h2>🍅 修練完成！</h2><p>你專注了 <b>${f.min}</b> 分鐘，太強了！<br>+${exp} EXP・+${g} G・${ATTRS[at].n} +${ap}・挑戰券 +1</p>`,[{t:'繼續加油',fn:()=>{if(up)celebrate()}}]);
   }else{
     log('focus',`專注修練中斷（${reason||'放棄'}）`);commit();
@@ -721,7 +838,10 @@ function bindUI(){
     state.quests.push({id:uid(),title,type:f.get('type'),diff:f.get('diff'),daily,due:daily?'':(f.get('due')||''),done:false,doneDate:'',created:today()});
     F.reset();F.diff.value='normal';$('dueWrap').style.display='';filter='active';
     document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('on',b.dataset.f==='active'));commit();toast('📜 接下新任務！')};
-  $('questList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.done)completeQuest(b.dataset.done,b);if(b.dataset.del)deleteQuest(b.dataset.del)};
+  $('questList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.done)completeQuest(b.dataset.done,b);if(b.dataset.del)deleteQuest(b.dataset.del);
+    if(b.dataset.steps){const id=b.dataset.steps;if(openSteps.has(id))openSteps.delete(id);else openSteps.add(id);renderQuests();hydrate();const f=document.querySelector(`form[data-sadd="${id}"] input`);if(f&&openSteps.has(id)&&!TOUCH)f.focus()}
+    if(b.dataset.step){const[id,i]=b.dataset.step.split(':');stepToggle(id,+i)}if(b.dataset.sdel){const[id,i]=b.dataset.sdel.split(':');stepDel(id,+i)}};
+  $('questList').addEventListener('submit',e=>{const f=e.target.closest('form[data-sadd]');if(!f)return;e.preventDefault();stepAdd(f.dataset.sadd,f.querySelector('input').value)});
   $('levelList').onclick=e=>{const b=e.target.closest('button[data-go]');if(b){if(b.dataset.go!=='tut'&&state.tickets<1)return toast('🎫 挑戰券不足');closeSheet();startDungeon(b.dataset.go)}};
   $('campList').onclick=e=>{const b=e.target.closest('button[data-camp]');if(b)upgradeCamp(b.dataset.camp)};
   $('shopList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -754,8 +874,8 @@ function bindUI(){
   const bgc=document.createElement('canvas');bgc.width=32;bgc.height=32;const bx=bgc.getContext('2d');
   spr(bx,'floor_1',0,0);spr(bx,'floor_2',16,0);spr(bx,'floor_1',0,16);spr(bx,'floor_3',16,16);
   document.body.style.setProperty('--floor',`url(${bgc.toDataURL()})`);
-  if(state){applySettings();runChecks()}else createCharacter();
+  if(state){applySettings();runChecks();setTimeout(dayRitual,2500)}else createCharacter();
   HUB.start();
   setInterval(uiLoop,100);
-  setInterval(()=>{if(state&&state.lastCheck!==today())runChecks()},60000);
+  setInterval(()=>{if(state&&state.lastCheck!==today())runChecks();if(state)dayRitual()},60000);
 })();

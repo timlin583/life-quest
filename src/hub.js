@@ -24,7 +24,7 @@ const HUB=(()=>{
   ];
   const FAC={library:{x:tx_(14),y:ty_(20)},gym:{x:tx_(4),y:ty_(10)},forge:{x:tx_(19),y:ty_(10)},market:{x:tx_(33),y:ty_(16)},shrine:{x:tx_(25),y:ty_(12)}};
   const P={x:tx_(16),y:ty_(15),face:1,t:0,moving:false,hw:4,hh:2.5,stepT:0,tx:null,ty:null,auto:null,path:null,stuck:0,retried:false};
-  window.__hub={P,get cam(){return cam},view,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
+  window.__hub={P,get cam(){return cam},get pm(){return PM.list},view,goTo:(x,y)=>goTo(x,y),dbg:(w,h,x,y)=>{W=w;H=h;LT.resize(w,h);cv.width=w;cv.height=h;view.S=1;cam.x=x;cam.y=y;view.fit=()=>{};P.x=x+w/2;P.y=y+h/2+8}};
   const cam={x:0,y:0};let near=null,lastNear=null,lineIdx=0,lineT=0,hintA=1,started=false;
   let embers=[],spray=[],flies=[],birdT=3,glints=[],leaves=[];
   /* ---------- 營地裡的生命：鴨子、雞、貓、蝴蝶、飛鳥、跳魚、村民、炊煙 ---------- */
@@ -64,6 +64,52 @@ const HUB=(()=>{
     for(const h of HOUSES)if(Math.random()<dt*5)smoke.push({x:h.x+12+Math.random()*2,y:h.y-48,vx:4+Math.random()*4,vy:-10-Math.random()*6,l:2.2,s:1});
     smoke.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx+=Math.sin(t+p.y*0.05)*dt*3;p.l-=dt;p.s+=dt*1.6});smoke=smoke.filter(p=>p.l>0);
     cat.t+=dt}
+
+  /* ---------- 拖延怪：逾期沒完成的主線任務，會變成在營地遊蕩的怪物 ----------
+   * 名字就是那個任務；拖越久長越大（1–2 天小殭屍、3–6 天小惡魔、7 天以上大殭屍）。
+   * 完成或改期任務牠就會消失；靠近按 E 可以直接處理。 */
+  const PM={list:[],fx:[],homes:null,syncT:0};
+  const pmDays=q=>-dayDiff(today(),q.due);
+  const pmShort=s=>{const a=Array.from(s);return a.length>8?a.slice(0,8).join('')+'…':s};
+  function pmHomes(){if(PM.homes)return PM.homes;if(!OBS.length)OBS=obstacles();const out=[];
+    for(let y=14;y<=23;y++)for(let x=6;x<=31;x++){const px=x*T+8,py=y*T+10;let ok=true;
+      for(const[a,c]of[[0,0],[14,0],[-14,0],[0,10],[0,-12],[10,8],[-10,8],[10,-8],[-10,-8]])if(!freeAt(px+a,py+c)){ok=false;break}
+      if(!ok||ST.some(s=>Math.hypot(s.x-px,s.y-py)<64)||props.some(p=>!p.draw&&Math.abs(p.x-px)<20&&py<p.y&&p.y-py<40))continue;out.push([px,py])}
+    return PM.homes=out}
+  function pmSync(){if(!state)return;const t=today(),want=state.quests.filter(q=>!q.daily&&!q.done&&q.due&&q.due<t);
+    for(const m of PM.list){const q=want.find(q=>q.id===m.id);if(!q&&!m.dying){m.dying=0.001;const gone=state.quests.find(x=>x.id===m.id);m.won=!!(gone&&gone.done)}}
+    for(const q of want){let m=PM.list.find(m=>m.id===q.id);const days=pmDays(q),kind=days>=7?'zombie_big':days>=3?'chort':'zombie_tiny';
+      if(!m){const hs=pmHomes();let h=0;for(const ch of q.id)h=(h*31+ch.charCodeAt(0))>>>0;const[hx,hy]=hs.length?hs[h%hs.length]:[tx_(20),ty_(17)];
+        m={id:q.id,pm:true,x:hx,y:hy,hx,hy,tx:hx,ty:hy,wait:Math.random()*2,face:1,moving:false,t:Math.random()*5,born:0,dying:0};PM.list.push(m)}
+      m.q=q;m.days=days;m.npc=kind;m.sc=days>=7?1:days>=3?1.15:1.25;m.name='拖延怪・'+pmShort(q.title);
+      m.lines=['明天再做也來得及啦～','再滑一下手機嘛……',`已經拖了 ${days} 天了喔，嘿嘿`,'反正還有時間，對吧？','你打不倒我的——除非你真的去做。']}}
+  function pmUpdate(dt){PM.syncT-=dt;if(PM.syncT<=0){PM.syncT=0.5;pmSync()}
+    for(const m of PM.list){m.t+=dt;m.born=Math.min(1,m.born+dt*1.5);
+      if(m.dying){m.dying+=dt;if(m.dying<0.05){PM.fx.push(...[...Array(18)].map(()=>({x:m.x+rnd(-6,6),y:m.y-8+rnd(-8,6),vx:rnd(-30,30),vy:-rnd(10,40),l:rnd(0.5,1),c:m.won?pick(['#ffd84a','#fff3b0','#f1e7d6']):pick(['#6a4a8a','#3a2a4a','#8a6aa8'])})));
+          if(Math.hypot(P.x-m.x,P.y-m.y)<260)AUDIO.play(m.won?'beastdie':'portal',0.6)}continue}
+      const dx=P.x-m.x,dy=P.y-m.y,d=Math.hypot(dx,dy);let tx=m.tx,ty=m.ty,sp=13;
+      if(d<80&&d>26&&Math.hypot(P.x-m.hx,P.y-m.hy)<120){tx=P.x-dx/d*22;ty=P.y-dy/d*22;sp=17}   // 黏著玩家碎碎念
+      else if(Math.hypot(tx-m.x,ty-m.y)<2){m.wait-=dt;if(m.wait<=0){m.wait=1+Math.random()*3;const a=Math.random()*TAU,r=10+Math.random()*36;m.tx=m.hx+Math.cos(a)*r;m.ty=m.hy+Math.sin(a)*r*0.6}}
+      const ex=tx-m.x,ey=ty-m.y,l=Math.hypot(ex,ey);m.moving=l>2;
+      if(m.moving){const nx=m.x+ex/l*sp*dt,ny=m.y+ey/l*sp*dt;if(freeAt(nx,ny)){m.x=nx;m.y=ny}else{m.tx=m.hx;m.ty=m.hy}if(Math.abs(ex)>0.5)m.face=ex>0?1:-1}
+      if(Math.random()<dt*6)PM.fx.push({x:m.x+rnd(-5,5),y:m.y-4,vx:rnd(-3,3),vy:-rnd(6,14),l:rnd(0.6,1.2),c:'rgba(90,60,120,.8)',smoke:true})}
+    PM.list=PM.list.filter(m=>!m.dying||m.dying<0.6);
+    PM.fx.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;if(!p.smoke)p.vy+=60*dt;p.l-=dt});PM.fx=PM.fx.filter(p=>p.l>0)}
+  function pmList(list,t){for(const m of PM.list)list.push({y:m.y,d:()=>{
+      const k=m.dying?Math.max(0,1-m.dying/0.35):m.born,n=fr(m.npc+(m.moving?'_run':'_idle'),m.t,m.moving?8:5),[w,h]=sz(n),sc=m.sc*(m.dying?1+m.dying*0.8:1);
+      ctx.fillStyle=`rgba(40,10,60,${0.35*k})`;ctx.beginPath();ctx.ellipse(m.x,m.y,w*sc*0.45,3,0,0,TAU);ctx.fill();
+      ctx.save();ctx.globalAlpha=k;ctx.translate(Math.round(m.x),Math.round(m.y+(1-m.born)*10));ctx.scale(sc,sc);
+      ctx.beginPath();ctx.rect(-w,-h-2,w*2,h+2);ctx.clip();spr(ctx,n,-w/2,-h+1+(1-m.born)*h,m.face<0);ctx.restore();
+      if(!m.dying&&NIGHT>0.3){const ey=Math.round(m.y-h*sc*0.62);ctx.fillStyle=`rgba(255,80,80,${0.6+0.3*Math.sin(t*3+m.x)})`;ctx.fillRect(Math.round(m.x)-2,ey,1,1);ctx.fillRect(Math.round(m.x)+1,ey,1,1)}}})}
+  function pmDrawFx(){for(const p of PM.fx){ctx.globalAlpha=Math.min(1,p.l);ctx.fillStyle=p.c;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.smoke?2:1,p.smoke?2:1)}ctx.globalAlpha=1}
+  function pmLabels(t){for(const m of PM.list){if(m===near||m.dying)continue;const d=Math.hypot(P.x-m.x,P.y-m.y);if(d>260)continue;const[,h]=sz(fr(m.npc+'_idle',0,5));
+      ctx.globalAlpha=Math.min(1,(260-d)/50)*m.born;ptext(ctx,pmShort(m.q.title),m.x,Math.round(m.y-h*m.sc-6+Math.sin(t*3+m.x)*1.5),{align:'center',c:'#ffb0a0',ol:'#2a0a14'});ctx.globalAlpha=1}}
+  function pmModal(m){const q=m.q;if(!q)return;
+    const el=modal(`<h2>👾 拖延怪「${esc(q.title)}」</h2><p>這個任務已經逾期 <b>${m.days}</b> 天。牠會一直在營地遊蕩，拖越久長得越大，晚上眼睛還會發光。</p><p class="muted">完成任務就能擊退牠；真的做不完，也可以誠實地改期。</p>`,
+      [{t:'先不管',cls:'ghost'},{t:'改期',cls:'ghost',fn:()=>setTimeout(()=>pmResched(q),50)},{t:'我完成了！擊退牠',cls:'green',fn:()=>{completeQuest(q.id,cv);state.stats.pmKills=(state.stats.pmKills||0)+1;save()}}])}
+  function pmResched(q){const t=today(),def=addDays(t,1);
+    const el=modal(`<h2>📅 改期「${esc(q.title)}」</h2><p>新的截止日：<input type="date" id="pmDue" min="${t}" value="${def}"></p><p class="muted">改期會寫進冒險日誌。</p>`,
+      [{t:'取消',cls:'ghost'},{t:'確定改期',fn:()=>{const v=(document.getElementById('pmDue')||{}).value||def;if(v<t)return;q.due=v;q.penalized=false;log('resched',`把「${q.title}」改期到 ${v.slice(5)}`,{type:q.type});commit();toast('📅 已改期，拖延怪暫時退散了')}}])}
   function drawLifeWater(t){
     for(const d of ducks){d.wake.forEach(w=>{ctx.fillStyle=`rgba(255,255,255,${0.35*w.l})`;ctx.fillRect(Math.round(w.x-2-(1-w.l)*3),Math.round(w.y),2,1);ctx.fillRect(Math.round(w.x+1+(1-w.l)*3),Math.round(w.y),2,1)});
       const x=Math.round(d.x),y=Math.round(d.y+Math.sin(t*2+d.x)*0.5),f=d.face;ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(x-3,y+1,7,1);
@@ -314,7 +360,7 @@ const HUB=(()=>{
   addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
   const toWorld=(cx,cy)=>{const r=cv.getBoundingClientRect();return{x:(cx-r.left)/r.width*W+cam.x,y:(cy-r.top)/r.height*H+cam.y}};
   let dlg=null;const inDlg=(cx_,cy_)=>{if(!dlg||!near)return false;const r=cv.getBoundingClientRect(),x=(cx_-r.left)/r.width*W,y=(cy_-r.top)/r.height*H;return x>=dlg.x&&x<=dlg.x+dlg.w&&y>=dlg.y&&y<=dlg.y+dlg.h};
-  const stationAt=w=>ST.find(s=>Math.hypot(w.x-s.x,w.y-(s.y-10))<20);
+  const stationAt=w=>ST.find(s=>Math.hypot(w.x-s.x,w.y-(s.y-10))<20)||PM.list.find(m=>!m.dying&&Math.hypot(w.x-m.x,w.y-(m.y-9))<12*m.sc);
   cv.addEventListener('mousedown',e=>{if(!active())return;if(inDlg(e.clientX,e.clientY)){interact();return}const w=toWorld(e.clientX,e.clientY),s=stationAt(w);
     if(s){if(Math.hypot(P.x-s.x,P.y-s.y)<34){near=s;interact()}else goTo(s.x,s.y+12,s)}else goTo(w.x,w.y)});
   cv.addEventListener('mousemove',e=>{const w=toWorld(e.clientX,e.clientY);cv.style.cursor=stationAt(w)?'pointer':'default'});
@@ -322,7 +368,7 @@ const HUB=(()=>{
   cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){touch.mx=t.clientX;touch.my=t.clientY}},{passive:false});
   cv.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===touch.id){touch.on=false;if(Math.hypot(touch.mx-touch.ox,touch.my-touch.oy)<10){if(inDlg(t.clientX,t.clientY)){interact();return}const w=toWorld(t.clientX,t.clientY),s=stationAt(w);if(s)goTo(s.x,s.y+12,s);else goTo(w.x,w.y)}}});
   let padA=false;
-  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.id==='quests')state.flags.board=true;if(near.id==='train')return trainModal();openSheet(near.id)}
+  function interact(){if(!near)return;P.tx=null;P.auto=null;if(near.pm)return pmModal(near);if(near.id==='quests')state.flags.board=true;if(near.id==='train')return trainModal();openSheet(near.id)}
   function trainModal(){const done=!!state.dungeon.cleared.tut;
     modal(`<h2>⚔ 新兵訓練場</h2><p>教官格雷：「${done?'又來複習啦？隨時歡迎。':'菜鳥！進地牢之前，先在這裡把基本功練好！'}」<br><br>
       10 個課題：移動、攻擊、連擊、蓄力重擊、翻滾、格擋、完美彈反、閃避紅光、戰技與補血、實戰。<br>每完成一個課題，下一間的門才會打開。<b>不消耗挑戰券</b>${done?'。':`；首次完成 +${TRAIN.reward.exp} EXP・+${TRAIN.reward.gold} G・🎫 挑戰券 +1，並解鎖 1-1。`}</p>`,
@@ -404,6 +450,7 @@ const HUB=(()=>{
     if(P.moving){if(l>1){mx/=l;my/=l}if(mx)P.face=mx<0?-1:1;const bx=P.x,by=P.y;move(mx*84*dt,my*84*dt);if(P.path){if(Math.hypot(P.x-bx,P.y-by)<0.3){P.stuck+=dt;if(P.stuck>0.35){P.stuck=0;if(P.tx!=null&&!P.retried){P.retried=true;goTo(P.tx,P.ty,P.auto)}else{P.path=null;P.tx=null;P.retried=false}}}else{P.stuck=0}}
       hintA=Math.max(0,hintA-dt*0.12);P.stepT-=dt;if(P.stepT<=0){P.stepT=0.32;const g=at(Math.floor(P.x/T),Math.floor(P.y/T));AUDIO.play(g==='plaza'||g==='bridge'?'step':'grass',g==='bridge'?0.35:0.25)}}
     near=null;let bd=26;for(const s of ST){const d=Math.hypot(P.x-s.x,P.y-s.y-6);if(d<bd){bd=d;near=s}}
+    for(const m of PM.list){if(m.dying||m.born<1)continue;const d=Math.hypot(P.x-m.x,P.y-m.y-4);if(d<bd){bd=d;near=m}}
     if(near!==lastNear){lastNear=near;lineT=0;if(near)lineIdx=Math.floor(Math.random()*near.lines.length)}
     // 粒子
     if(Math.random()<0.6)embers.push({x:tx_(16)+rnd(-4,4),y:ty_(13)-6,vy:-rnd(14,30),vx:rnd(-6,6),life:rnd(0.6,1.3)});
@@ -418,7 +465,7 @@ const HUB=(()=>{
     for(const c of grassCells){const dx=c.x+8-P.x,dy=c.y+10-P.y;if(Math.abs(dx)>40||Math.abs(dy)>40){if(c.bend||c.vel){c.vel+=(-c.bend)*50*dt-c.vel*7*dt;c.bend+=c.vel*dt;if(Math.abs(c.bend)<0.01&&Math.abs(c.vel)<0.01)c.bend=c.vel=0}continue}
       const d=Math.hypot(dx,dy*1.3),tg=d<15?(dx>=0?1:-1)*(1-d/15)*1.7:0;c.vel+=(tg-c.bend)*70*dt-c.vel*8*dt;c.bend+=c.vel*dt;
       if(P.moving&&d<11&&Math.random()<0.12)leaves.push({x:c.x+4+Math.random()*8,y:c.y+6+Math.random()*6,vx:(dx>=0?1:-1)*rnd(8,22),vy:-rnd(10,24),life:rnd(0.4,0.8),c:pick(['#62b84f','#8fd06a','#4fa046'])})}
-    updateLife(dt,P.t);
+    updateLife(dt,P.t);pmUpdate(dt);
     leaves.forEach(l=>{l.x+=l.vx*dt;l.y+=l.vy*dt;l.vy+=40*dt;l.vx*=0.95;l.life-=dt});leaves=leaves.filter(l=>l.life>0);
     // 鏡頭：與幀率無關的指數平滑
     const ck=1-Math.exp(-dt*7);cam.x+=(Math.max(0,Math.min(MW*T-W,P.x-W/2))-cam.x)*ck;cam.y+=(Math.max(0,Math.min(MH*T-H,P.y-H/2-8))-cam.y)*ck;
@@ -538,8 +585,8 @@ const HUB=(()=>{
     [5,9].forEach(tx=>list.push({y:4*T,d:()=>{const x=tx*T+8,y=3*T+12;ctx.fillStyle='#3a2414';ctx.fillRect(x-1,y-8,2,10);ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<4;i++){const fh=4+Math.sin(t*12+i*2+tx)*2;ctx.fillStyle=i%2?'rgba(255,140,40,.9)':'rgba(255,220,100,.85)';ctx.fillRect(x-2+i,y-8-fh,1,fh)}ctx.restore()}}));
     list.push({y:P.y,d:()=>{shadow(P.x,P.y);const hero=state?state.char.hero:'knight_m',n=fr(hero+(P.moving?'_run':'_idle'),t,P.moving?10:6),[w,h]=sz(n);spr(ctx,n,P.x-w/2,P.y-h+1,P.face<0)}});
     if(!GFX.low)for(const c of grassCells)if(c.x>cx-20&&c.x<cx+W+20&&c.y>cy-20&&c.y<cy+H+20)list.push({y:c.y+14,d:()=>drawGrass(c,t)});
-    lifeList(list,t);
-    list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());drawLifeAir(t);
+    lifeList(list,t);pmList(list,t);
+    list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());pmDrawFx();drawLifeAir(t);
     leaves.forEach(l=>{ctx.fillStyle=l.c;ctx.globalAlpha=Math.min(1,l.life*2);ctx.fillRect(Math.round(l.x),Math.round(l.y),1,1)});ctx.globalAlpha=1;
     // 水花、火星
     ctx.save();ctx.globalCompositeOperation='lighter';
@@ -585,9 +632,10 @@ const HUB=(()=>{
     ctx.save();ctx.translate(-cxT,-cyT);
     if(state&&!state.dungeon.cleared.tut&&near?.id!=='train'){const s=ST.find(s=>s.id==='train'),b=Math.round(Math.sin(t*5)*2);ctx.fillStyle='#0a080d';ctx.fillRect(s.x-2,s.y-36+b,5,9);ctx.fillStyle='#ffd84a';ctx.fillRect(s.x-1,s.y-35+b,3,5);ctx.fillRect(s.x-1,s.y-29+b,3,2)}
     // 靠近時：頭上浮出按鍵圖示；其他站點只顯示描邊名牌
-    if(near){const s=near,yy=s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20)+Math.round(Math.sin(t*5)*1.5),key=TOUCH?'👆':'E';
+    if(near){const s=near,yy=s.pm?Math.round(s.y-sz(fr(s.npc+'_idle',0,5))[1]*s.sc-10):s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20)+Math.round(Math.sin(t*5)*1.5),key=TOUCH?'👆':'E';
       ctx.fillStyle='#0a080d';ctx.fillRect(s.x-7,yy-13,15,14);ctx.fillStyle='#f1e7d6';ctx.fillRect(s.x-6,yy-12,13,11);ctx.fillStyle='#b8a888';ctx.fillRect(s.x-6,yy-3,13,2);
       ptext(ctx,key,s.x+1,yy-3,{c:'#2a2233',ol:null,shadow:false,align:'center'})}
+    pmLabels(t);
     ST.forEach(s=>{if(s===near)return;const d=Math.hypot(P.x-s.x,P.y-s.y);if(d<150){ctx.globalAlpha=Math.min(1,(150-d)/40);ptext(ctx,s.name,s.x,s.y+14,{align:'center',c:'#fff6e0'});ctx.globalAlpha=1}});
     ctx.restore();
     if(near&&active())drawDialog(near,t);else dlg=null;
@@ -616,12 +664,15 @@ const HUB=(()=>{
     bar(y0+16,c.hp/c.maxHp,'#e2484a');bar(y0+22,c.exp/needExp(c.level),'#4fa4e0');
     spr(ctx,fr('coin',t,8),31,y0+27);ptext(ctx,c.gold+'',42,y0+34,{c:'#ffd84a',ol:null});ptext(ctx,'券 '+state.tickets,138,y0+34,{align:'right',ol:null});
     const d=new Date(),cy_=Math.round(62*W/(cssW||W))+12;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-8,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
+    let hy=cy_+14;{const d=state.day;if(d&&d.date===today()&&d.picks.length){const ps=d.picks.map(id=>state.quests.find(q=>q.id===id)).filter(Boolean),k=ps.filter(isDoneToday).length;
+      ptext(ctx,`今日主線 ${k}/${ps.length}`+(k===ps.length?' ★':''),W-8,hy,{align:'right',grad:k===ps.length?['#fff3b0','#f2c14e']:null,c:'#ffe9a0'});hy+=14}}
+    {const n=PM.list.filter(m=>!m.dying).length;if(n){ptext(ctx,`拖延怪 ${n} 隻出沒`,W-8,hy,{align:'right',c:`rgba(255,176,160,${0.75+0.25*Math.sin(t*3)})`,ol:'#2a0a14'});hy+=14}}
     if(state.settings.fps){ctx.textAlign='left';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(4,4,58,14);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',8,15)}
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
     if(hintA>0.02&&!near){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText(TOUCH?'點地面移動・點人物對話':'WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
     const gtxt=!state.flags.board?'▶ 跟著發光腳印，去任務告示板看看':!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?'▶ 到西南邊的訓練場找教官，完成新兵訓練':null;
-    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=gx<Math.ceil(119*W/(cssW||W))?cy_+6:6;
+    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=gx<Math.ceil(119*W/(cssW||W))?hy-8:6;
       ctx.fillStyle='#5a2a1a';ctx.fillRect(gx-6,gy+3,8,14);ctx.fillRect(gx+gw-2,gy+3,8,14);ctx.fillStyle='#0a080d';ctx.fillRect(gx-6,gy+9,3,3);ctx.fillRect(gx+gw+3,gy+9,3,3);
       ctx.fillStyle='#8a3a24';ctx.fillRect(gx,gy,gw,17);ctx.fillStyle='#b04a2a';ctx.fillRect(gx,gy,gw,2);ctx.fillStyle='#5a2a1a';ctx.fillRect(gx,gy+15,gw,2);
       ptext(ctx,gtxt,W/2,gy+13,{align:'center',grad:['#fff3c0','#f2c14e'],shadow:false,ol:'#3a160c'})}

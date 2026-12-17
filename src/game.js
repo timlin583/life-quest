@@ -218,7 +218,12 @@ function startDungeon(lid){
   function unlock(r){r.doors.forEach(d=>locked.delete(d.x+','+d.y));r.locked=false;AUDIO.play('door_open',0.8)}
   function nextWave(r){if(run.phase!=='play')return;run.wave++;const n=2+run.wave+Math.floor(L.diff*0.6);
     banner(`第 ${run.wave} / ${L.waves} 波`,'','#e2484a',1.1);
-    for(let i=0;i<n;i++){const p=freeSpot(r,72);markers.push({x:p.x,y:p.y,t:0.9+i*0.12,max:0.9+i*0.12,type:pick(L.pool)})}}
+    for(let i=0;i<n;i++){const p=freeSpot(r,72);markers.push({x:p.x,y:p.y,t:0.9+i*0.12,max:0.9+i*0.12,type:pick(L.pool)})}
+    // 拖延分身：逾期 3 天以上的任務，第一波會混進一隻菁英怪（每趟最多 2 隻）
+    if(!TUT&&!run.pmDone){run.pmDone=true;const td=today();
+      state.quests.filter(q=>!q.daily&&!q.done&&q.due&&q.due<td&&-dayDiff(td,q.due)>=3).slice(0,2).forEach((q,i)=>{const p=freeSpot(r,72);
+        markers.push({x:p.x,y:p.y,t:1.3+i*0.3,max:1.3+i*0.3,type:pick(L.pool.filter(k=>MOBS[k].kind!=='caster'))||L.pool[0],elite:{id:q.id,title:q.title,days:-dayDiff(td,q.due)}})});
+      if(state.quests.some(q=>!q.daily&&!q.done&&q.due&&q.due<td&&-dayDiff(td,q.due)>=3))setTimeout(()=>banner('拖延分身出現','你拖了太久的任務，追進地牢了','#b07cff',1.6),900)}}
   function clearRoom(r){r.cleared=true;unlock(r);const bn=()=>banner(TUT?'訓練完成':'淨空',TUT?'走進傳送門回到營地':'房間內的敵人已被擊倒','#6cc552',1.4);if(run.fin)setTimeout(bn,Math.max(0,(run.fin.dur-run.fin.t)*1000-150));else{bn();slow(0.35,0.5)}if(TUT){portal={x:r.cx*T+8,y:r.cy*T+8,t:0};AUDIO.play('levelup',0.6)}
     chests.push({x:r.cx*T+8,y:r.cy*T+12,open:false,t:0,big:false,pop:0.4});coins.forEach(c=>c.mag=true)}
 
@@ -250,14 +255,14 @@ function startDungeon(lid){
   /* ---------- 敵人 ---------- */
   function mkEnemy(type,x,y){const d=MOBS[type],hp=Math.round(d.hp*hpMul);
     enemies.push({type,d,x,y,hp,max:hp,po:d.po,poT:0,vx:0,vy:0,flash:0,t:Math.random()*5,face:1,state:'move',st:0,cd:rnd(0.6,1.6),hw:4,hh:3,token:false,spawn:0.3,combo:0,ang:0,strafe:Math.random()<.5?1:-1});
-    part(x,y-6,'#b07cff',14,70,.5,2,true)}
+    part(x,y-6,'#b07cff',14,70,.5,2,true);return enemies[enemies.length-1]}
   const take=e=>{if(e.token)return true;if(tokens>0){tokens--;e.token=true;return true}return false};
   const give=e=>{if(e.token){e.token=false;tokens++}};
   function enemyAttackResolve(e){
     const d=e.d,c=cen(e);
     const dist=Math.hypot(P.x-e.x,P.y-e.y),da=Math.abs(angDiff(Math.atan2(P.y-e.y,P.x-e.x),e.ang));
     slashes.push({x:c.x,y:c.y+2,a:e.ang,life:.14,max:.14,r:d.reach,enemy:true});
-    if(dist<d.reach+8&&da<0.9){const res=playerHit(d.dmg,e.x,e.y,{src:e});if(res==='parry'){staggerE(e,ASSIST?1.8:1.4)}}
+    if(dist<d.reach+8&&da<0.9){const res=playerHit(d.dmg*(e.dmgMul||1),e.x,e.y,{src:e});if(res==='parry'){staggerE(e,ASSIST?1.8:1.4)}}
   }
   function staggerE(e,dur){e.state='stagger';e.st=dur;e.combo=0;give(e);e.po=e.d.po}
   function castOrbs(e){const d=e.d,c=cen(e),a=Math.atan2(P.y-8-c.y,P.x-c.x);AUDIO.play('whoosh',0.3,0.7);
@@ -290,6 +295,8 @@ function startDungeon(lid){
     freeze=Math.max(freeze,0.06);
     const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++)coins.push({x:c.x,y:c.y,vx:rnd(-60,60),vy:rnd(-70,-20),z:6,vz:rnd(40,80),t:Math.random(),mag:false,age:0});
     if(Math.random()<0.08)pickups.push({x:c.x,y:e.y,t:0});
+    if(e.elite){for(let i=0;i<8;i++)coins.push({x:c.x,y:c.y,vx:rnd(-80,80),vy:rnd(-90,-30),z:6,vz:rnd(50,90),t:Math.random(),mag:false,age:0});part(c.x,c.y,'#b07cff',26,140,.8,3,true);
+      run.pmKills=(run.pmKills||0)+1;banner('擊退拖延分身',`「${e.elite.title}」——但真正的任務還在等你`,'#b07cff',1.8);AUDIO.play('beastdie',0.8)}
     const R=run.room;if(R&&R.locked&&R.type==='fight'&&run.wave>=L.waves&&enemies.filter(x=>!x.dead).length===0&&markers.length===0)finisher(e,c);
   }
 
@@ -525,7 +532,7 @@ function startDungeon(lid){
       if(P.hp<S.hp*0.4)P.hp=Math.min(S.hp,P.hp+S.hp*0.25*dt)}
     // 房間
     const r=roomAt(P.x,P.y);if(r&&r!==run.room)enterRoom(r);
-    markers.forEach(m=>{m.t-=dt;if(m.t<=0){m.dead=true;mkEnemy(m.type,m.x,m.y)}});markers=markers.filter(m=>!m.dead);
+    markers.forEach(m=>{m.t-=dt;if(m.t<=0){m.dead=true;const e=mkEnemy(m.type,m.x,m.y);if(m.elite&&e){e.elite=m.elite;e.max=e.hp=Math.round(e.hp*2.6);e.po=e.d.po*1.6;e.dmgMul=1.25}}});markers=markers.filter(m=>!m.dead);
 
     // ---- 敵人 ----
     for(const e of enemies){if(e.dead)continue;
@@ -631,7 +638,7 @@ function startDungeon(lid){
       ctx.save();ctx.translate(x,y);ctx.rotate(w*0.05);ctx.fillStyle='#5a3a20';ctx.fillRect(-1,-20,2,20);ctx.fillRect(-7,-15,14,2);ctx.fillStyle='#d8b060';ctx.fillRect(-4,-17,8,10);ctx.fillStyle='#b8903a';ctx.fillRect(-4,-12,8,1);ctx.fillRect(-4,-9,8,1);
       ctx.fillStyle='#e8c878';ctx.fillRect(-3,-23,6,6);ctx.fillStyle='#5a3a20';ctx.fillRect(-2,-21,1,1);ctx.fillRect(1,-21,1,1);ctx.fillStyle='#e2484a';ctx.fillRect(-1,-14,2,2);
       if(e.flash>0){ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillRect(-4,-23,8,16)}ctx.restore();return}
-    const isB=e.isBoss,sc=isB?1.45:1;
+    const isB=e.isBoss,sc=isB?1.45:e.elite?1.3:1;
     const moving=isB?(e.state==='move'||e.state==='idle'||e.state==='charge'):!(e.state==='stagger'||e.state==='wind');
     const n=fr(e.type+(moving?'_run':'_idle'),e.t,isB?7:9),[w,h]=sz(n),air=e.air||0;
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(e.x,e.y,w*sc*0.38,2.5*sc,0,0,TAU);ctx.fill();
@@ -648,6 +655,8 @@ function startDungeon(lid){
     ctx.globalAlpha=1;
     if(!isB&&e.hp<e.max){ctx.fillStyle='#0a080d';ctx.fillRect(Math.round(e.x-8),Math.round(y-4),16,3);ctx.fillStyle='#e2484a';ctx.fillRect(Math.round(e.x-7),Math.round(y-3),Math.ceil(14*e.hp/e.max),1)}
     if(winding){ctx.font='11px Cubic11';ctx.textAlign='center';ctx.fillStyle=ub?'#ff4a4a':'#ffffff';ctx.fillText(ub?'!!':'!',e.x,y-6)}
+    if(e.elite&&!e.dead){const nm=Array.from(e.elite.title);ptext(ctx,(nm.length>7?nm.slice(0,7).join('')+'…':e.elite.title),e.x,Math.round(y-(winding?14:7)),{align:'center',c:'#d8b8ff',ol:'#1a0a2a'});
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=`rgba(150,90,220,${0.12+0.06*Math.sin(run.time*4)})`;ctx.beginPath();ctx.ellipse(e.x,e.y-h*sc/2,w*sc*0.9,h*sc*0.7,0,0,TAU);ctx.fill();ctx.restore()}
     if(e.state==='stagger'||e.state==='down'){for(let i=0;i<3;i++){const a=run.time*5+i*TAU/3;ctx.fillStyle='#ffd84a';ctx.fillRect(Math.round(e.x+Math.cos(a)*8),Math.round(y-4+Math.sin(a)*2),2,2)}}
     if(isB&&e.state==='yawn'){ctx.font='11px Cubic11';ctx.fillStyle='#bfe3ff';ctx.textAlign='left';ctx.fillText('Zzz',e.x+16,y+8-Math.sin(run.time*3)*3)}
   }
@@ -930,6 +939,7 @@ function startDungeon(lid){
     if(done)return;done=true;cancelAnimationFrame(raf);AUDIO.slowmo(false);
     pauseEl.remove();removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('mouseup',mu);bg.remove();document.body.classList.remove('infight');
     const c=state.char,t=+run.time.toFixed(1),gold=Math.round(run.coins*S.goldMul);
+    if(run.pmKills){state.stats.pmElite=(state.stats.pmElite||0)+run.pmKills;log('pm',`在地牢擊退 ${run.pmKills} 隻拖延分身`)}
     c.gold+=gold;state.stats.kills+=run.kills;state.stats.parries=(state.stats.parries||0)+run.parries;state.stats.ripostes=(state.stats.ripostes||0)+run.ripostes;
     AUDIO.music('hub',1.5);AUDIO.ambient('dungeon',0,1);
     const tech=`彈反 ${run.parries} 次・處決 ${run.ripostes} 次`;
