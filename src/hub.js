@@ -6,7 +6,10 @@
 const HUB=(()=>{
   const T=16,MW=40,MH=26,TAU=Math.PI*2;let W=480,H=270;
   const LT=makeLight();
-  const cv=$('hub'),ctx=cv.getContext('2d');const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1)}});
+  const cv=$('hub'),mctx=cv.getContext('2d');let ctx=mctx,cssW=0;// cssW：畫布在頁面上的寬度，縮放時更新一次，避免每幀讀版面
+  // 場景先畫在較低解析度的離屏畫布（wS 倍），最後一次放大貼上；文字、HUD、對話框再用全解析度畫在上面
+  const wcv=document.createElement('canvas'),wctx=wcv.getContext('2d');
+  const staticSh={c:document.createElement('canvas'),key:null};staticSh.x=staticSh.c.getContext('2d');let staticCasters=[];const view=pixelView(cv,{h:270,minW:300,maxW:MW*T,maxH:MH*T,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1);cssW=cv.getBoundingClientRect().width||w}});
   const tx_=x=>x*T+8,ty_=y=>y*T+12;
   const ST=[
     {id:'settings',name:'篝火',x:tx_(16),y:ty_(13),npc:null,lines:['溫暖的火光…在這裡休息、調整設定。']},
@@ -460,12 +463,14 @@ const HUB=(()=>{
     for(const s of ST)if(s.npc&&nearWater(s.x,s.y)){const n=fr(s.npc+'_idle',t+s.x*0.01,5),f=ATLAS.f[n];if(f)reflect(IMG,f[0],f[1],f[2],f[3],s.x,s.y,(s.face||1)<0,t)}
     if(nearWater(P.x,P.y)){const f=ATLAS.f[heroN];if(f)reflect(IMG,f[0],f[1],f[2],f[3],P.x,P.y,P.face<0,t,0.36)}
     ctx.restore()}
-  // 草叢：每叢 13 根草、每根逐像素畫太耗效能，改成依彎曲程度預先畫好小圖，之後只貼一張圖
+  // 草叢：每叢 13 根草逐像素畫太耗效能，改成依彎曲程度預先畫好，全部放在同一張圖集裡，每叢每幀只貼一次
+  const GA={c:document.createElement('canvas'),n:0};GA.c.width=2040;GA.c.height=2040;GA.x=GA.c.getContext('2d');
   function grassFrame(c,k){const q=Math.max(-24,Math.min(24,Math.round(k*20)));c.fr=c.fr||{};let g=c.fr[q];if(g)return g;
-    g=document.createElement('canvas');g.width=40;g.height=24;const gx=g.getContext('2d'),kk=q/20;
-    for(const b of c.bl)for(let i=0;i<b.h;i++){const f=i/b.h,ox=Math.round(kk*f*f*b.h*0.9);gx.fillStyle=i<2?'#24521f':i===b.h-1?'#9ad870':b.c;gx.fillRect(b.x-c.x+12+ox,b.y-c.y+6-i,1,1)}
-    return c.fr[q]=g}
-  function drawGrass(c,t){const w=Math.sin(t*1.6+c.x*0.045+c.ph)*0.25;ctx.drawImage(grassFrame(c,c.bend+w),c.x-12,c.y-6)}
+    if(GA.n>=51*85){GA.x.clearRect(0,0,2040,2040);GA.n=0;grassCells.forEach(c=>c.fr=null);c.fr={}}
+    const sx=(GA.n%51)*40,sy=Math.floor(GA.n/51)*24,kk=q/20;GA.n++;
+    for(const b of c.bl)for(let i=0;i<b.h;i++){const f=i/b.h,ox=Math.round(kk*f*f*b.h*0.9);GA.x.fillStyle=i<2?'#24521f':i===b.h-1?'#9ad870':b.c;GA.x.fillRect(sx+b.x-c.x+12+ox,sy+b.y-c.y+6-i,1,1)}
+    return c.fr[q]=[sx,sy]}
+  function drawGrass(c,t){const w=Math.sin(t*1.6+c.x*0.045+c.ph)*0.25,[sx,sy]=grassFrame(c,c.bend+w);ctx.drawImage(GA.c,sx,sy,40,24,c.x-12,c.y-6,40,24)}
   function drawFacility(id,lv,t){
     const p=FAC[id];
     if(!lv){ctx.fillStyle='rgba(90,60,30,.35)';ctx.fillRect(p.x-12,p.y-6,24,10);ter(ctx,'sign',p.x-8,p.y-18);return}
@@ -477,8 +482,12 @@ const HUB=(()=>{
     ctx.font='11px Cubic11';ctx.textAlign='center';ctx.fillStyle='rgba(242,193,78,.9)';ctx.fillText('★'.repeat(lv),p.x,p.y+10);
   }
   function draw(){
-    const S=view.S;ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
-    PXS=view.S;const t=P.t,cx=snap(P.x)-snap(P.x-cam.x),cy=snap(P.y)-snap(P.y-cam.y),icx=Math.floor(cx),icy=Math.floor(cy),fox=icx-cx,foy=icy-cy,DL=daylight();
+    const S=view.S,wS=Math.min(S,GFX.worldS);PXS=S;
+    // cxT：精確到螢幕像素的鏡頭；cx：對齊場景畫布格線的鏡頭，兩者差 (bx,by) 在貼圖時補回，捲動才會絲滑
+    const cxT=snap(P.x)-snap(P.x-cam.x),cyT=snap(P.y)-snap(P.y-cam.y),cx=Math.floor(cxT*wS)/wS,cy=Math.floor(cyT*wS)/wS,bx=cx-cxT,by=cy-cyT;
+    const ww=(W+1)*wS,wh=(H+1)*wS;if(wcv.width!==ww||wcv.height!==wh){wcv.width=ww;wcv.height=wh}
+    ctx=wctx;ctx.setTransform(wS,0,0,wS,0,0);ctx.imageSmoothingEnabled=false;PXS=wS;W++;H++;
+    const t=P.t,icx=Math.floor(cx),icy=Math.floor(cy),fox=icx-cx,foy=icy-cy,DL=daylight();
     ctx.fillStyle='#1d3a1a';ctx.fillRect(0,0,W,H);
     ctx.save();ctx.translate(-cx,-cy);
     ctx.drawImage(ground,0,0);drawWater(t);
@@ -493,16 +502,23 @@ const HUB=(()=>{
     if(state)CAMP.forEach(f=>drawFacility(f.id,state.camp[f.id]||0,t));
     // 投影：白天跟著太陽，夜晚由篝火往外投
     const SX=x=>x-icx,SY=y=>y-icy,heroN=fr((state?state.char.hero:'knight_m')+(P.moving?'_run':'_idle'),t,P.moving?10:6);
-    const casters=[];props.forEach(p=>{if(!p.draw)casters.push([p.n,true,p.x,p.y+1,false,0])});
-    ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
+    // 會動的（NPC、主角）每幀投影；不會動的樹、石頭、柱子只在太陽角度改變時重畫一次到整張地圖大小的圖層
+    const casters=[];ST.forEach(s=>{if(s.npc)casters.push([fr(s.npc+'_idle',t+s.x*0.01,5),false,s.x,s.y+1,(s.face||1)<0,0])});
     casters.push([heroN,false,P.x,P.y+1,P.face<0,0]);
-    [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{casters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
     LT.shadowsBegin();let shA=0;if(!GFX.low){
-    const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80;
-    if(DL.sun&&DL.night<0.35){const{vx,vy}=DL.sun;shA=DL.sun.a*(1-DL.night/0.35);for(const[n,tr,x,y,fl,z]of casters)if(vis(x,y))LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1)}
-    else{shA=0.55*Math.min(1,DL.night/0.5);const F={x:tx_(16),y:ty_(13)};
-      for(const[n,tr,x,y,fl,z]of casters){const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)continue;const len=0.35+d/140*0.9,vx=dx/d*len,vy=dy/d*len*0.8;LT.cast(n,tr,SX(x+vx*z),SY(y+vy*z),fl,1,vx,vy,1-d/140)}}
-    ctx.save();ctx.setTransform(view.S,0,0,view.S,0,0);LT.shadowsEnd(ctx,[22,16,48],shA,fox,foy);ctx.restore()}
+    const vis=(x,y)=>x>cx-60&&x<cx+W+60&&y>cy-40&&y<cy+H+80,day=DL.sun&&DL.night<0.35,F={x:tx_(16),y:ty_(13)};
+    const dir=(x,y)=>{if(day)return[DL.sun.vx,DL.sun.vy,1];const dx=x-F.x,dy=y-F.y,d=Math.hypot(dx,dy);if(d<6||d>140)return null;const len=0.35+d/140*0.9;return[dx/d*len,dy/d*len*0.8,1-d/140]};
+    shA=day?DL.sun.a*(1-DL.night/0.35):0.55*Math.min(1,DL.night/0.5);
+    if(staticCasters.n!==props.length){staticCasters=[];props.forEach(p=>{if(!p.draw)staticCasters.push([p.n,true,p.x,p.y+1,false,0])});
+      [[tx_(21)-4,ty_(6)-4],[tx_(22),ty_(19)]].forEach(([x,y])=>{staticCasters.push(['column_base',false,x,y,false,0],['column_mid',false,x,y,false,16],['column_top',false,x,y,false,32])});
+      staticCasters.n=props.length;staticSh.c.width=MW*T;staticSh.c.height=MH*T;staticSh.key=null}
+    const key=day?Math.round(DL.sun.vx*40)+','+Math.round(DL.sun.vy*40):'night';
+    if(staticSh.key!==key){const c=staticSh.c,x=staticSh.x;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;let ok=true;
+      for(const[n,tr,px,py,fl,z]of staticCasters){const d=dir(px,py);if(d&&LT.cast(n,tr,px+d[0]*z,py+d[1]*z,fl,1,d[0],d[1],d[2],x)===false)ok=false}
+      staticSh.key=ok?key:null}
+    LT.shadowsStatic(staticSh.c,icx,icy);
+    for(const[n,tr,x,y,fl,z]of casters){if(!vis(x,y))continue;const d=dir(x,y);if(d)LT.cast(n,tr,SX(x+d[0]*z),SY(y+d[1]*z),fl,1,d[0],d[1],d[2])}
+    ctx.save();ctx.setTransform(wS,0,0,wS,0,0);LT.shadowsEnd(ctx,[22,16,48],shA,fox,foy);ctx.restore()}
     const list=[];
     props.forEach(p=>list.push({y:p.y,d:()=>{if(p.draw){p.draw(p.x,p.y,t);return}if(p.big){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(p.x,p.y,7,3,0,0,TAU);ctx.fill();const sw=Math.sin(t*1.5+p.x*0.05)*0.6;ter(ctx,p.n,p.x-8+sw,p.y-15)}else ter(ctx,p.n,p.x-8,p.y-14);if(p.book)spr(ctx,'flask_small_red',p.x-2,p.y-24)}}));
     ST.forEach(s=>{if(s.npc)list.push({y:s.y,d:()=>{shadow(s.x,s.y);const n=fr(s.npc+'_idle',t+s.x*0.01,5),[w,h]=sz(n);spr(ctx,n,s.x-w/2,s.y-h+1,(s.face||1)<0)}})});
@@ -561,9 +577,12 @@ const HUB=(()=>{
       ctx.restore()}
     // 暗角
     {const g=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,Math.hypot(W,H)*0.6);g.addColorStop(0,'rgba(8,6,20,0)');g.addColorStop(1,`rgba(8,6,20,${0.32+0.2*DL.night})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+    W--;H--;ctx=mctx;PXS=S;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(wcv,0,0,ww,wh,Math.round(bx*S),Math.round(by*S),(W+1)*S,(H+1)*S);
+    ctx.setTransform(S,0,0,S,0,0);
     drawHUD(t,DL);
     // 互動提示（最上層）
-    ctx.save();ctx.translate(-cx,-cy);
+    ctx.save();ctx.translate(-cxT,-cyT);
     if(state&&!state.dungeon.cleared.tut&&near?.id!=='train'){const s=ST.find(s=>s.id==='train'),b=Math.round(Math.sin(t*5)*2);ctx.fillStyle='#0a080d';ctx.fillRect(s.x-2,s.y-36+b,5,9);ctx.fillStyle='#ffd84a';ctx.fillRect(s.x-1,s.y-35+b,3,5);ctx.fillRect(s.x-1,s.y-29+b,3,2)}
     // 靠近時：頭上浮出按鍵圖示；其他站點只顯示描邊名牌
     if(near){const s=near,yy=s.y-(s.npc?30:s.id==='dungeon'?28:s.id==='ach'?60:s.id==='quests'?34:20)+Math.round(Math.sin(t*5)*1.5),key=TOUCH?'👆':'E';
@@ -596,13 +615,13 @@ const HUB=(()=>{
     const bar=(y,k,col)=>{ctx.fillStyle='#0a080d';ctx.fillRect(30,y,108,4);ctx.fillStyle=col;const amount=Math.round(108*Math.max(0,Math.min(1,k)));ctx.fillRect(30,y,amount,4);ctx.fillStyle='#ffffff55';ctx.fillRect(30,y,amount,1)};
     bar(y0+16,c.hp/c.maxHp,'#e2484a');bar(y0+22,c.exp/needExp(c.level),'#4fa4e0');
     spr(ctx,fr('coin',t,8),31,y0+27);ptext(ctx,c.gold+'',42,y0+34,{c:'#ffd84a',ol:null});ptext(ctx,'券 '+state.tickets,138,y0+34,{align:'right',ol:null});
-    const d=new Date(),cy_=Math.round(62*W/(cv.getBoundingClientRect().width||W))+12;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-8,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
+    const d=new Date(),cy_=Math.round(62*W/(cssW||W))+12;ptext(ctx,`${DL.name} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,W-8,cy_,{align:'right',c:DL.night>0.3?'#bfd0ff':'#fff6e0'});
     if(state.settings.fps){ctx.textAlign='left';ctx.fillStyle='rgba(10,8,13,.6)';ctx.fillRect(4,4,58,14);ctx.fillStyle=FPS.v>=50?'#6cc552':FPS.v>=30?'#ffd84a':'#e2484a';ctx.fillText(FPS.v+' FPS',8,15)}
     ctx.textAlign='left';
     if(focusRun){const left=Math.max(0,focusRun.end-Date.now()),s=Math.ceil(left/1000);ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(6,y0-20,112,16);ctx.fillStyle='#7fd0ff';ctx.fillText(`修練中 ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`,10,y0-8)}
     if(hintA>0.02&&!near){ctx.globalAlpha=hintA;ctx.textAlign='right';ctx.fillStyle='rgba(10,8,13,.72)';ctx.fillRect(W-232,H-22,226,16);ctx.fillStyle='#d8cfe0';ctx.fillText(TOUCH?'點地面移動・點人物對話':'WASD／點擊地面移動・E 或點人物互動',W-10,H-10);ctx.globalAlpha=1}
     const gtxt=!state.flags.board?'▶ 跟著發光腳印，去任務告示板看看':!state.dungeon.cleared.tut&&!state.dungeon.cleared.d1?'▶ 到西南邊的訓練場找教官，完成新兵訓練':null;
-    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=gx<Math.ceil(119*W/(cv.getBoundingClientRect().width||W))?cy_+6:6;
+    if(gtxt){ctx.font='11px Cubic11';const gw=Math.ceil(ctx.measureText(gtxt).width)+24,gx=Math.round(W/2-gw/2),gy=gx<Math.ceil(119*W/(cssW||W))?cy_+6:6;
       ctx.fillStyle='#5a2a1a';ctx.fillRect(gx-6,gy+3,8,14);ctx.fillRect(gx+gw-2,gy+3,8,14);ctx.fillStyle='#0a080d';ctx.fillRect(gx-6,gy+9,3,3);ctx.fillRect(gx+gw+3,gy+9,3,3);
       ctx.fillStyle='#8a3a24';ctx.fillRect(gx,gy,gw,17);ctx.fillStyle='#b04a2a';ctx.fillRect(gx,gy,gw,2);ctx.fillStyle='#5a2a1a';ctx.fillRect(gx,gy+15,gw,2);
       ptext(ctx,gtxt,W/2,gy+13,{align:'center',grad:['#fff3c0','#f2c14e'],shadow:false,ol:'#3a160c'})}

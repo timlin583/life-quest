@@ -25,7 +25,8 @@ function ter(ctx,n,x,y,f=0){const d=TERJ[n];if(!d)return;ctx.drawImage(TER,(f%d[
 /* 畫質：自動（依實際幀數）／高／低。低畫質會關掉陰影、倒影、草叢、雲影光束，並降低畫布解析度 */
 const SIZES=/*__SIZES__*/;
 // budget：高畫質畫布最多約 230 萬像素（≈2048×1152）。高解析螢幕不再算到 3000×1900，交給瀏覽器放大
-const GFX={low:false,budget:2.36e6,views:new Set(),bad:0,warm:0,
+// worldS：營地場景畫布的倍率（2 = 每個遊戲像素 2×2），最後再放大到螢幕；高畫質省下大量填色
+const GFX={low:false,budget:2.36e6,worldS:2,views:new Set(),bad:0,warm:0,
   refresh(){const st=state&&state.settings,g=st?st.gfx||'auto':'auto';const low=g==='low'||(g==='auto'&&st&&st.gfxAuto==='low');
     if(low!==this.low){this.low=low;this.views.forEach(v=>v.fit())}document.body.classList.toggle('gfx-low',low);const el=document.getElementById('gfxNow');if(el)el.textContent=low?'目前：低畫質':'目前：高畫質'},
   settle(ms=3000){this.warm=performance.now()+ms;this.bad=0},
@@ -76,17 +77,34 @@ function makeLight(){
       ctx.globalCompositeOperation='lighter';for(const[t,x,y,a]of glow){ctx.globalAlpha=a;ctx.drawImage(t,x,y)}ctx.restore()},
     shadowsBegin(){sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.globalAlpha=1;sx.clearRect(0,0,W,H);sx.imageSmoothingEnabled=false},
     // n：精靈名；ter：是否為地形圖集；(fx,fy)：腳底的螢幕座標；(vx,vy)：每 1px 高度投影往哪裡延伸
-    cast(n,ter,fx,fy,flip,sc,vx,vy,a){const img=silOf(ter);if(!img||a<=0.01)return;let s0,s1,w,h;
+    cast(n,ter,fx,fy,flip,sc,vx,vy,a,to=sx){const img=silOf(ter);if(!img||a<=0.01)return false;let s0,s1,w,h;
       if(ter){const d=TERJ[n];if(!d)return;s0=0;s1=d[0]*16;w=h=16}else{const f=ATLAS.f[n];if(!f)return;[s0,s1,w,h]=f}
       if(Math.abs(vy)<0.12)vy=vy<0?-0.12:0.12;
-      sx.setTransform(1,0,-vx,-vy,Math.round(fx),Math.round(fy));if(flip)sx.scale(-1,1);sx.globalAlpha=Math.min(1,a);sx.drawImage(img,s0,s1,w,h,-w*sc/2,-h*sc,w*sc,h*sc)},
+      to.setTransform(1,0,-vx,-vy,Math.round(fx),Math.round(fy));if(flip)to.scale(-1,1);to.globalAlpha=Math.min(1,a);to.drawImage(img,s0,s1,w,h,-w*sc/2,-h*sc,w*sc,h*sc);return true},
+    // 把預先畫好的靜態投影（世界座標）貼進這一幀的陰影層
+    shadowsStatic(img,x,y){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.drawImage(img,-x,-y)},
     shadowsEnd(ctx,rgb,alpha,ox=0,oy=0){sx.setTransform(1,0,0,1,0,0);sx.globalAlpha=1;sx.globalCompositeOperation='source-in';sx.fillStyle=`rgb(${rgb})`;sx.fillRect(0,0,W,H);
       ctx.save();ctx.translate(ox,oy);ctx.imageSmoothingEnabled=false;ctx.globalAlpha=alpha;ctx.drawImage(sh,0,0,W,H);ctx.restore()}
   }}
 /* 畫面更新率：requestAnimationFrame 跟著螢幕刷新率跑（60／120／144Hz），每 0.5 秒統計一次 */
 const FPS={v:0,n:0,t0:0,tick(now){this.n++;if(!this.t0)this.t0=now;if(now-this.t0>=500){this.v=Math.round(this.n*1000/(now-this.t0));this.n=0;this.t0=now;GFX.watch(this.v,now)}}};
 /* 像素文字：8 方向 1px 描邊＋下方投影，可選漸層填色與字距 */
-function ptext(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11`;ctx.textAlign=o.align||'left';ctx.textBaseline='alphabetic';
+// 快取：同樣的字、樣式、縮放只畫一次（每次 10 次 fillText），之後每幀貼一張圖
+const PTC=new Map();
+function ptext(ctx,s,x,y,o={}){
+  const m=ctx.getTransform(),sc=m.a;s=String(s);
+  if(m.b||m.c||sc<=0||sc!==m.d||!s)return ptextRaw(ctx,s,x,y,o);
+  const size=o.size||11,key=s+'\u0001'+sc+'|'+size+'|'+(o.c||'')+'|'+(o.ol===null?'-':o.ol||'')+'|'+(o.shadow===false?0:1)+'|'+(o.grad?o.grad.join():'')+'|'+(o.sp??'');
+  let e=PTC.get(key);
+  if(!e){if(PTC.size>360)PTC.clear();
+    const c=document.createElement('canvas'),cx=c.getContext('2d');cx.font=`${size}px Cubic11`;if(o.sp!=null)cx.letterSpacing=o.sp+'px';
+    const tw=Math.ceil(cx.measureText(s).width),pad=size>=22?5:4,cw=tw+pad*2,ch=Math.ceil(size*1.5)+pad*2;
+    c.width=Math.ceil(cw*sc);c.height=Math.ceil(ch*sc);cx.setTransform(sc,0,0,sc,0,0);
+    ptextRaw(cx,s,pad,pad+size,Object.assign({},o,{align:'left'}));e={c,tw,pad,size,cw,ch};PTC.set(key,e)}
+  x=Math.round(x);y=Math.round(y);const al=o.align||'left',lx=al==='center'?x-Math.round(e.tw/2):al==='right'?x-e.tw:x;
+  const sm=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(e.c,lx-e.pad,y-e.size-e.pad,e.c.width/sc,e.c.height/sc);ctx.imageSmoothingEnabled=sm}
+function ptextRaw(ctx,s,x,y,o={}){const size=o.size||11;ctx.font=`${size}px Cubic11`;ctx.textAlign=o.align||'left';ctx.textBaseline='alphabetic';
   if(o.sp!=null)ctx.letterSpacing=o.sp+'px';x=Math.round(x);y=Math.round(y);const w=size>=22?2:1;
   if(o.shadow!==false){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText(s,x,y+w+1)}
   if(o.ol!==null){ctx.fillStyle=o.ol||'#0a080d';for(const[a,b]of[[-w,0],[w,0],[0,-w],[0,w],[-w,-w],[w,-w],[-w,w],[w,w]])ctx.fillText(s,x+a,y+b)}

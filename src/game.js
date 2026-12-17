@@ -84,7 +84,9 @@ function startDungeon(lid){
     <button class="btn sm ghost fight-quit" data-q>⏸ 暫停</button><div class="pause hidden"><div class="panel"><h2>暫停</h2><p class="muted">${TOUCH?'⚔ 攻擊（自動瞄準）・按住 ⚡ 蓄力重擊・按住 🛡 格擋（出手瞬間按＝彈反）<br>💨 翻滾・✦ 戰技・🧪 元素瓶・◎ 鎖定・左半邊拖曳移動':`左鍵 攻擊・Shift＋左鍵／F 蓄力重擊・右鍵 格擋（出手瞬間按＝彈反）<br>空白鍵 翻滾・Q 戰技・E 元素瓶・滾輪／1-4 換武器・Tab 鎖定・M 地圖`}</p><button class="btn" data-resume>繼續戰鬥</button><button class="btn red" data-leave>撤退回營地</button></div></div>
     <div class="tpad"><button data-t="light" class="b-atk"><i>⚔</i><span>攻擊</span></button><button data-t="roll" class="b-roll"><i>💨</i><span>翻滾</span></button><button data-t="block" class="b-blk"><i>🛡</i><span>格擋</span></button><button data-t="heavy" class="b-hvy"><i>⚡</i><span>重擊</span></button><button data-t="art" class="b-art"><i>✦</i><span>戰技</span><em class="cd"></em></button><button data-t="drink" class="b-drk"><i>🧪</i><span>喝藥</span><b>3</b></button><button data-t="lock" class="b-lock"><i>◎</i></button></div>`;
   document.body.appendChild(bg);WORLD_UI.fight(bg);
-  const cv=bg.querySelector('canvas'),ctx=cv.getContext('2d');
+  const cv=bg.querySelector('canvas'),mctx=cv.getContext('2d');let ctx=mctx;
+  // 場景畫在較低解析度的離屏畫布，最後放大貼上；HUD、橫幅、衝擊畫面用全解析度
+  const wcv=document.createElement('canvas'),wctx=wcv.getContext('2d');
   const LT=makeLight(),vig=document.createElement('canvas');
   const view=pixelView(cv,{h:225,minW:innerWidth<innerHeight?220:300,maxW:560,maxH:innerWidth<innerHeight?420:340,onResize:(w,h)=>{W=w;H=h;LT.resize(w+1,h+1);vig.width=w;vig.height=h;const v=vig.getContext('2d'),g=v.createRadialGradient(w/2,h/2,h*0.38,w/2,h/2,Math.hypot(w,h)*0.58);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.6)');v.fillStyle=g;v.fillRect(0,0,w,h)}});
   // 每關的環境光色：未清場較暗，清場後稍亮
@@ -666,9 +668,13 @@ function startDungeon(lid){
       ctx.beginPath();ctx.arc(P.x,P.y-10,13,P.aim-1.1,P.aim+1.1);ctx.stroke();ctx.restore()}
   }
   function draw(){
-    ctx.setTransform(view.S,0,0,view.S,0,0);ctx.imageSmoothingEnabled=false;
+    const S_=view.S,wS=Math.min(S_,GFX.worldS),zm=cam.z,gq=wS*zm;
     const sx=shake>0?rnd(-1,1)*shake*12:0,sy=shake>0?rnd(-1,1)*shake*12:0;
-    PXS=view.S*cam.z;const cx=snap(P.x)-snap(P.x-cam.x-sx),cy=snap(P.y)-snap(P.y-cam.y-sy),icx=Math.floor(cx),icy=Math.floor(cy),fox=(icx-cx)*cam.z,foy=(icy-cy)*cam.z;
+    PXS=S_*zm;const cxT=snap(P.x)-snap(P.x-cam.x-sx),cyT=snap(P.y)-snap(P.y-cam.y-sy);
+    const cx=Math.floor(cxT*gq)/gq,cy=Math.floor(cyT*gq)/gq,bx=(cx-cxT)*zm,by=(cy-cyT)*zm;
+    const ww=(W+1)*wS,wh=(H+1)*wS;if(wcv.width!==ww||wcv.height!==wh){wcv.width=ww;wcv.height=wh}
+    ctx=wctx;ctx.setTransform(wS,0,0,wS,0,0);ctx.imageSmoothingEnabled=false;PXS=gq;W++;H++;
+    const icx=Math.floor(cx),icy=Math.floor(cy),fox=(icx-cx)*cam.z,foy=(icy-cy)*cam.z;
     ctx.fillStyle='#07050b';ctx.fillRect(0,0,W,H);
     ctx.save();
     if(run.phase==='dead')ctx.filter=`grayscale(${Math.min(1,run.deadT*1.2)})`;
@@ -791,7 +797,10 @@ function startDungeon(lid){
       if(f.t<0.4){const[ex,ey]=[((f.ex-cx)-W/2)*cam.z+W/2,((f.ey-cy)-H/2)*cam.z+H/2],L2=90*(1-Math.pow(1-f.t/0.4,3)),al=1-f.t/0.4,pa=f.ang+0.5;
         ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ex-Math.cos(pa)*L2,ey-Math.sin(pa)*L2);ctx.lineTo(ex+Math.cos(pa)*L2,ey+Math.sin(pa)*L2);ctx.stroke();
         ctx.strokeStyle=`rgba(255,216,74,${al*0.8})`;ctx.lineWidth=1;ctx.stroke();ctx.restore()}}
-    postImpact(cx,cy);
+    W--;H--;ctx=mctx;PXS=S_*zm;ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(wcv,0,0,ww,wh,Math.round(bx*S_),Math.round(by*S_),(W+1)*S_,(H+1)*S_);
+    ctx.setTransform(S_,0,0,S_,0,0);
+    postImpact(cxT,cyT);
     drawHUD();
     // 黑邊（Boss 登場／處決）
     const lb=run.phase==='cine'?Math.min(1,(2.8-run.cine)*3):run.lb>0?Math.min(1,run.lb*4):0;
