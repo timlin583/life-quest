@@ -283,6 +283,11 @@ const MOODS=[['great','很棒','#6cc552'],['good','不錯','#9ad870'],['ok','普
 /* ================= 每週戰報 =================
  * 每週第一次打開（週一起算）時，跳出上週的戰報卡：完成數、專注分鐘、地牢出擊、拖延次數（含與前一週比較）、
  * 每天完成數、類型分布、心情、屬性成長與軍師評語；可以下載成圖片。有活動的那週另送挑戰券 ×1。 */
+// 下載檔案：在 Claude artifact 裡走平台的下載權限（使用者確認後存檔），在 GitHub Pages 等一般網頁用 <a download>
+const DLP=window.claude&&typeof window.claude.use==='function'?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+async function saveFile(name,blob){const dl=await DLP;
+  if(dl){try{await dl.save({filename:name,data:blob});toast('已存下圖片')}catch(e){if(e&&e.code!=='declined')toast('這裡無法下載，請改用瀏覽器開啟或直接截圖')}return}
+  const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 const weekStart=s=>{const d=new Date(s+'T00:00:00'),k=(d.getDay()+6)%7;return addDays(s,-k)};
 function weekData(start){const end=addDays(start,6),days=[...Array(7)].map((_,i)=>addDays(start,i)),L=state.logs.filter(l=>l.date>=start&&l.date<=end);
   const focusMin=L.filter(l=>l.kind==='focus').reduce((a,l)=>a+(l.min||(+((l.text.match(/專注修練 (\d+) 分鐘/)||[])[1])||0)),0);
@@ -328,7 +333,7 @@ function drawWeekCard(cv,w,p,partial){const S=3,Wd=300,Hd=426;cv.width=Wd*S;cv.h
   ptext(c,'LIFE QUEST・像素生活養成器',Wd/2,Hd-11,{align:'center',c:'#6d6278',ol:null,shadow:false})}
 function weeklyModal(start,partial,reward){const w=weekData(start),p=weekData(addDays(start,-7));
   const el=modal(`<div class="weekwrap"><canvas class="weekcard pix"></canvas></div>${reward?'<p class="muted" style="text-align:center">新的一週開始了！收下戰報獎勵：挑戰券 ×1</p>':''}`,
-    [{t:'下載圖片',cls:'ghost',fn:()=>{const a=document.createElement('a');a.download=`lifequest-週報-${start}.png`;a.href=el.querySelector('canvas').toDataURL('image/png');a.click();return false}},
+    [{t:'下載圖片',cls:'ghost',fn:()=>{el.querySelector('canvas').toBlob(b=>b&&saveFile(`lifequest-週報-${start}.png`,b),'image/png');return false}},
      {t:reward?'收下，下週繼續！':'關閉',fn:()=>{if(reward){state.tickets++;log('week',`收到 ${start.slice(5)} 週的戰報：挑戰券 +1`);commit();AUDIO.play('coins',0.6)}setTimeout(dayRitual,500)}}]);
   el.firstElementChild.classList.add('weekmodal');drawWeekCard(el.querySelector('canvas'),w,p,partial);AUDIO.play('page',0.6)}
 function weeklyCheck(){const ws=weekStart(today());state.snaps=state.snaps||{};if(!state.snaps[ws])state.snaps[ws]={...state.char.attrs};
